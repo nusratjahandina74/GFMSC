@@ -116,7 +116,8 @@ export const updateStaff = async (req, res) => {
     const row = await Staff.findOne(filter);
     if (!row) return res.status(404).json({ message: "Staff not found" });
 
-    const { schoolId, userId, ...updateData } = req.body;
+    // Salary is managed ONLY by the superAdmin (HR & Payroll) — never writable from a profile edit.
+    const { schoolId, userId, basicSalary, salary, allowances, deductions, ...updateData } = req.body;
     Object.assign(row, updateData);
     await row.save();
     res.json({ message: "Staff updated successfully", staff: row });

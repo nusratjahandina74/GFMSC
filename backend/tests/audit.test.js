@@ -29,15 +29,16 @@ test("login success and failure are audited; passwords/secrets never stored", as
 
 test("invoice status change records who, what, before -> after", async () => {
   const inv = await Invoice.create({ schoolId: A._id, studentId: stu._id, amount: 500, dueDate: new Date(), month: "2026-02", type: "tuition" });
-  await request(app).patch(`/api/invoices/${inv._id}/status`).set(auth(tokA)).send({ status: "overdue" });
+  const r = await request(app).patch(`/api/invoices/${inv._id}/status`).set(auth(tokRoot)).send({ status: "overdue", schoolId: String(A._id) });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
   const l = (await logs({ action: "invoice.status_changed" })).pop();
   assert.equal(l.entityId, String(inv._id)); assert.equal(l.before.status, "pending"); assert.equal(l.after.status, "overdue");
-  assert.equal(l.actorRole, "schoolAdmin"); assert.equal(String(l.schoolId), String(A._id)); assert.ok(l.requestId);
+  assert.equal(l.actorRole, "superAdmin"); assert.equal(String(l.schoolId), String(A._id)); assert.ok(l.requestId);
 });
 
 test("cash payment, student delete and school create/delete are audited", async () => {
   await Invoice.create({ schoolId: A._id, studentId: stu._id, amount: 300, dueDate: new Date(), month: "2026-03", type: "tuition" });
-  await request(app).post("/api/fees/pay").set(auth(tokA)).send({ studentId: String(stu._id), month: "2026-03", amountPaid: 300 });
+  await request(app).post("/api/fees/pay").set(auth(tokRoot)).send({ studentId: String(stu._id), month: "2026-03", amountPaid: 300, schoolId: String(A._id) });
   assert.ok((await logs({ action: "payment.cash_recorded" })).length >= 1);
 
   const victim = await makeStudent(A._id, { classRoll: 9 });

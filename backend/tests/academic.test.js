@@ -101,8 +101,9 @@ test("T03.5 forged schoolId on exam / notice / shift-template / class-subject / 
   assert.ok([200, 201].includes(cs.status), JSON.stringify(cs.body));
   assert.equal(await ClassSubject.countDocuments({ schoolId: B._id }), 0);
 
+  // Centralised finance: the school admin may no longer configure fees at all (403), whatever schoolId is forged.
   const fee = await request(app).post("/api/fees/set").set(auth(tokA)).send({ className: "Class 9", month: "2026-12", amount: 500, schoolId: forged });
-  assert.ok([200, 201].includes(fee.status), JSON.stringify(fee.body));
+  assert.equal(fee.status, 403, JSON.stringify(fee.body));
   const { default: FeeStructure } = await import("../src/models/FeeStructure.js");
   assert.equal(await FeeStructure.countDocuments({ schoolId: B._id }), 0);
 });

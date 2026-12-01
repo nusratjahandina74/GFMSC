@@ -28,9 +28,11 @@ import {
   Megaphone,
   BarChart3,
   Building2,
-  CreditCard,
-  ReceiptText,
   ScrollText,
+  Wallet,
+  BadgeDollarSign,
+  Banknote,
+  PieChart,
 } from "lucide-react";
 import { getRole, logout } from "../../api/auth";
 import { useContext } from "react";
@@ -67,7 +69,7 @@ export default function AdminSidebar() {
 
     // ---- School Admin only: single-school operations ----
     { name: "Notices", path: "/admin/notices", icon: FileText, roles: ["schoolAdmin"] },
-    { name: "Students", path: "/admin/students", icon: GraduationCap, roles: ["schoolAdmin", "superAdmin"] },
+    { name: "Students", path: "/admin/students", icon: GraduationCap, roles: ["schoolAdmin"] },
     { name: "Teachers", path: "/admin/teachers", icon: Users, roles: ["schoolAdmin"] },
     { name: "Staff", path: "/admin/staff", icon: Briefcase, roles: ["schoolAdmin"] },
     { name: "Guardians", path: "/admin/guardians", icon: Users, roles: ["schoolAdmin"] },
@@ -87,7 +89,6 @@ export default function AdminSidebar() {
     { name: "Exams", path: "/admin/exams", icon: ClipboardList, roles: ["schoolAdmin"] },
     { name: "Exam Duties", path: "/admin/exam-duties", icon: ShieldCheck, roles: ["schoolAdmin"] },
     { name: "Leaves", path: "/admin/leaves", icon: CalendarDays, roles: ["schoolAdmin"] },
-    { name: "Fees & Dues", path: "/admin/fees-dues", icon: DollarSign, roles: ["schoolAdmin"] },
     {
       // Marks Entry is a school-scoped, write-heavy module — schoolAdmin only.
       name: "Marks Entry",
@@ -112,8 +113,12 @@ export default function AdminSidebar() {
     // ---- Super Admin only: platform (SaaS) operations ----
     { name: "Admission Analytics", path: "/admin/admission-analytics", icon: BarChart3, roles: ["superAdmin"] },
     { name: "Schools & Tenants", path: "/admin/super-admin", icon: Building2, roles: ["superAdmin"] },
-    { name: "Subscription Plans", path: "/admin/subscription-plans", icon: CreditCard, roles: ["superAdmin"] },
-    { name: "Global Billing", path: "/admin/global-billing", icon: ReceiptText, roles: ["superAdmin"] },
+    // ---- Super Admin only: centralised finance (pick a school inside each page) ----
+    { name: "Salary Structure", path: "/admin/hr/salary-structure", icon: BadgeDollarSign, roles: ["superAdmin"], group: "HR & Payroll" },
+    { name: "Monthly Payroll", path: "/admin/hr/payroll", icon: Banknote, roles: ["superAdmin"], group: "HR & Payroll" },
+    { name: "Fees & Collection", path: "/admin/fees-dues", icon: DollarSign, roles: ["superAdmin"], group: "Accounts & Fees" },
+    { name: "Income & Expense", path: "/admin/accounts/income-expense", icon: Wallet, roles: ["superAdmin"], group: "Accounts & Fees" },
+    { name: "Financial Reports", path: "/admin/accounts/reports", icon: PieChart, roles: ["superAdmin"], group: "Accounts & Fees" },
     { name: "Audit Logs", path: "/admin/audit-logs", icon: ScrollText, roles: ["superAdmin"] },
     // Global CMS controls the PUBLIC landing site — a platform-level asset.
     { name: "Landing Page", path: "/admin/landing-page", icon: ImageIcon, roles: ["superAdmin"] },
@@ -154,9 +159,12 @@ export default function AdminSidebar() {
       </div>
 
       <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
-        {navItems.map((item) => (
+        {navItems.map((item, idx) => (
+          <div key={item.path}>
+            {item.group && navItems[idx - 1]?.group !== item.group ? (
+              <div className="px-4 pb-1 pt-4 text-[11px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500">{item.group}</div>
+            ) : null}
           <NavLink
-            key={item.path}
             to={item.path}
             className={({ isActive }) =>
               `flex items-center gap-3 px-4 py-3 rounded-lg transition-all text-sm font-medium ${
@@ -169,6 +177,7 @@ export default function AdminSidebar() {
             <item.icon className="h-5 w-5" />
             {item.name}
           </NavLink>
+          </div>
         ))}
       </nav>
 

@@ -27,7 +27,9 @@ const teacherSchema = new mongoose.Schema(
     // in this system are non-MPO or haven't entered payroll data yet; the
     // Payroll module only requires basicSalary to be set.
     mpoIndexNumber: { type: String, trim: true, default: "" }, // Govt. MPO index no.
-    basicSalary: { type: Number, default: 0 },
+    // LEGACY (read-only, hidden from every API): salaries now live in SalaryStructure and are
+    // managed by the superAdmin only. Kept solely so migratePayroll.js can copy old values over.
+    basicSalary: { type: Number, default: 0, select: false },
   },
   { timestamps: true }
 );

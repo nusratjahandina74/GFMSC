@@ -1,4 +1,5 @@
 import express from "express";
+import { requireSchoolScope } from "../middleware/schoolScope.js";
 import {
   addBook,
   updateBook,
@@ -66,7 +67,8 @@ router.post("/issues/remind-overdue", authMiddleware(["schoolAdmin", "superAdmin
 router.patch("/issues/:id/return", authMiddleware(["schoolAdmin", "superAdmin", "staff"]), returnBook);
 router.patch("/issues/:id/lost", authMiddleware(["schoolAdmin", "superAdmin", "staff"]), markLost);
 router.patch("/issues/:id/fine-paid", authMiddleware(["schoolAdmin", "superAdmin", "staff"]), markFinePaid);
-router.post("/issues/:id/to-fees", authMiddleware(["schoolAdmin", "superAdmin", "staff"]), addFineToFees);
+// Fees are centralised: only the super admin (on a selected school) may push a fine into Fees & Dues.
+router.post("/issues/:id/to-fees", authMiddleware(["superAdmin"]), requireSchoolScope, addFineToFees);
 router.post("/issues/:id/remind", authMiddleware(["schoolAdmin", "superAdmin", "staff"]), remindIssue);
 router.get("/borrowers/lookup", authMiddleware(["schoolAdmin", "superAdmin", "staff"]), lookupBorrower);
 

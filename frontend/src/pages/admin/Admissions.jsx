@@ -318,7 +318,7 @@ export default function AdmissionsPage() {
                   {result.guardian.temporaryPassword && <div>Password: <span className="font-mono">{result.guardian.temporaryPassword}</span></div>}
                 </div>
               )}
-              {result.invoice && <div className="rounded-lg border p-3">Admission fee invoice <b>{result.invoice.invoiceNo}</b> created: ৳{result.invoice.amount}</div>}
+              {result.admissionFeeDue && <div className="rounded-lg border p-3">Admission fee due: <b>৳{result.admissionFeeDue.amount}</b> — the super admin issues this invoice from Fees &amp; Collection.</div>}
               <p className="text-xs text-muted-foreground">Login details were also sent by SMS to the father's number{result.emailSent ? " and by email" : ""}. Passwords are shown only now.</p>
               {(result.warnings || []).map((w) => <p key={w} className="text-xs text-yellow-800 bg-yellow-50 rounded p-2">{w}</p>)}
               <div className="flex justify-between">

@@ -2,7 +2,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { request, app, connect, disconnect, makeSchool, makeUser, makeStudent, login, auth, mongoose } from "./helpers/setup.js";
 
-let A, B, stuA, stuA2, stuB, tokA, tokStu, tokStu2, tokTeacher, tokGuardian, teacherDoc;
+let A, B, stuA, stuA2, stuB, tokRoot, tokA, tokStu, tokStu2, tokTeacher, tokGuardian, teacherDoc;
 let Book, BookIssue, BookRequest, FeeInvoice, Notification, Guardian, Teacher;
 const DAY = 864e5;
 const future = (d = 7) => new Date(Date.now() + d * DAY).toISOString();
@@ -28,6 +28,7 @@ before(async () => {
   stuA2 = await makeStudent(A._id, { classRoll: 2 });
   stuB = await makeStudent(B._id, { classRoll: 1 });
   await makeUser("schoolAdmin", A._id, "lx-admin@x.test"); tokA = (await login("lx-admin@x.test")).token;
+  await makeUser("superAdmin", null, "lx-root@x.test"); tokRoot = (await login("lx-root@x.test")).token;
   tokStu = (await login(stuA.studentId)).token;
   tokStu2 = (await login(stuA2.studentId)).token;
 
@@ -187,11 +188,12 @@ test("Fees & Dues: a lost-book fine becomes ONE invoice, can't be duplicated, pa
   const stu = await makeStudent(A._id, { classRoll: 30 });
   const iss = await mkOverdue(await mkBook(), stu._id, 2);
   await patch(`/api/library/issues/${iss._id}/lost`, tokA, { fineAmount: 250 });
-  const r = await post(`/api/library/issues/${iss._id}/to-fees`, tokA);
+  const r = await post(`/api/library/issues/${iss._id}/to-fees`, tokRoot, { schoolId: String(A._id) });
   assert.equal(r.status, 201, JSON.stringify(r.body));
+  assert.equal((await post(`/api/library/issues/${iss._id}/to-fees`, tokA)).status, 403, "the school admin can no longer create fee invoices");
   const inv = await FeeInvoice.findOne({ schoolId: A._id, studentId: stu._id });
   assert.equal(inv.amount, 250); assert.equal(inv.feeHeadName, "Library Fine"); assert.equal(inv.status, "UNPAID");
-  assert.equal((await post(`/api/library/issues/${iss._id}/to-fees`, tokA)).status, 409);
+  assert.equal((await post(`/api/library/issues/${iss._id}/to-fees`, tokRoot, { schoolId: String(A._id) })).status, 409);
   assert.equal((await patch(`/api/library/issues/${iss._id}/fine-paid`, tokA)).status, 404, "collected via Fees & Dues, not manually");
 
   const tok = (await login(stu.studentId)).token;
@@ -208,35 +210,30 @@ test("Fees & Dues: a lost-book fine becomes ONE invoice, can't be duplicated, pa
 test("Fees & Dues: voided invoice allows a fresh one; teacher fines and unlost books are refused", async () => {
   const stu = await makeStudent(A._id, { classRoll: 31 });
   const iss = await mkOverdue(await mkBook(), stu._id, 1);
-  assert.equal((await post(`/api/library/issues/${iss._id}/to-fees`, tokA)).status, 400, "still issued");
+  assert.equal((await post(`/api/library/issues/${iss._id}/to-fees`, tokRoot, { schoolId: String(A._id) })).status, 400, "still issued");
   await patch(`/api/library/issues/${iss._id}/lost`, tokA, { fineAmount: 60 });
-  assert.equal((await post(`/api/library/issues/${iss._id}/to-fees`, tokA)).status, 201);
+  assert.equal((await post(`/api/library/issues/${iss._id}/to-fees`, tokRoot, { schoolId: String(A._id) })).status, 201);
   await FeeInvoice.updateOne({ schoolId: A._id, studentId: stu._id }, { $set: { status: "VOIDED" } });
-  assert.equal((await post(`/api/library/issues/${iss._id}/to-fees`, tokA)).status, 201);
+  assert.equal((await post(`/api/library/issues/${iss._id}/to-fees`, tokRoot, { schoolId: String(A._id) })).status, 201);
   assert.equal(await FeeInvoice.countDocuments({ schoolId: A._id, studentId: stu._id }), 2);
 
   const book = await mkBook();
   await Book.updateOne({ _id: book._id }, { $inc: { availableCopies: -1 } });
   const tIssue = await BookIssue.create({ schoolId: A._id, bookId: book._id, borrowerType: "teacher", teacherId: teacherDoc._id, dueDate: new Date(Date.now() - DAY), finePerDay: 5 });
   await patch(`/api/library/issues/${tIssue._id}/lost`, tokA, { fineAmount: 90 });
-  assert.equal((await post(`/api/library/issues/${tIssue._id}/to-fees`, tokA)).status, 400);
+  assert.equal((await post(`/api/library/issues/${tIssue._id}/to-fees`, tokRoot, { schoolId: String(A._id) })).status, 400);
 });
 
-test("Fees & Dues: with auto-add on, returning a late book creates the invoice by itself", async () => {
+test("Fees & Dues: returning a late book NEVER creates an invoice (auto-add is retired), even if the old switch is sent", async () => {
   await put("/api/library/settings", tokA, { autoAddFineToFees: true });
   const stu = await makeStudent(A._id, { classRoll: 32 });
   const iss = await mkOverdue(await mkBook(), stu._id, 4);
   const r = await patch(`/api/library/issues/${iss._id}/return`, tokA, {});
   assert.equal(r.status, 200);
-  assert.ok(r.body.feeInvoice?.invoiceNo, JSON.stringify(r.body));
-  assert.equal((await FeeInvoice.findOne({ schoolId: A._id, studentId: stu._id })).amount, r.body.fineAmount);
-  // a waived fine never becomes an invoice
-  const stu2 = await makeStudent(A._id, { classRoll: 33 });
-  const iss2 = await mkOverdue(await mkBook(), stu2._id, 4);
-  const w = await patch(`/api/library/issues/${iss2._id}/return`, tokA, { waiveFine: true });
-  assert.equal(w.body.feeInvoice, null);
-  assert.equal(await FeeInvoice.countDocuments({ schoolId: A._id, studentId: stu2._id }), 0);
-  await put("/api/library/settings", tokA, { autoAddFineToFees: false });
+  assert.ok(r.body.fineAmount > 0);
+  assert.equal(r.body.feeInvoice, null);
+  assert.equal(await FeeInvoice.countDocuments({ schoolId: A._id, studentId: stu._id }), 0);
+  assert.equal((await get("/api/library/settings", tokA)).body.settings?.autoAddFineToFees ?? false, false);
 });
 
 test("tenant isolation: another school's admin cannot touch this school's issues or requests", async () => {
@@ -244,7 +241,8 @@ test("tenant isolation: another school's admin cannot touch this school's issues
   const tokB = (await login("lx-adminb@x.test")).token;
   const iss = await mkOverdue(await mkBook(), stuA._id, 2);
   assert.equal((await patch(`/api/library/issues/${iss._id}/lost`, tokB, {})).status, 404);
-  assert.equal((await post(`/api/library/issues/${iss._id}/to-fees`, tokB)).status, 404);
+  assert.equal((await post(`/api/library/issues/${iss._id}/to-fees`, tokB)).status, 403);
+  assert.equal((await post(`/api/library/issues/${iss._id}/to-fees`, tokRoot, { schoolId: String(B._id) })).status, 404, "another school's context cannot reach this issue");
   assert.equal((await get("/api/library/issues", tokB)).body.issues.length, 0);
   assert.equal((await get("/api/library/requests", tokB)).body.requests.length, 0);
 });

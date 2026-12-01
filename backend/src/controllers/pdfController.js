@@ -8,6 +8,7 @@ import Result from "../models/Result.js";
 import Exam from "../models/Exam.js";
 import Teacher from "../models/Teacher.js";
 import Staff from "../models/Staff.js";
+import SalaryStructure from "../models/SalaryStructure.js";
 import School from "../models/School.js";
 import { calculateGrade } from "../utils/grade.js";
 import { safeRegex } from "../utils/safeRegex.js";
@@ -361,7 +362,7 @@ export const generateStudentListPDF = async (req, res) => {
 // Exact format প্রয়োজন হলে specific column/section বলুন — ঠিক করে দেব।
 export const generateMPOStaffReport = async (req, res) => {
   try {
-    const schoolId = req.user?.schoolId;
+    const schoolId = req.tenantId || req.user?.schoolId;
     const { month, year, designation, includeTeachers = "true", includeStaff = "true" } = req.query;
     const targetMonth = month || new Date().toLocaleString("en-US", { month: "long" });
     const targetYear = year || new Date().getFullYear();
@@ -383,6 +384,10 @@ export const generateMPOStaffReport = async (req, res) => {
       (await import("../models/School.js")).default.findById(schoolId).lean(),
     ]);
 
+    // Salaries come from the superAdmin-managed SalaryStructure (Teacher/Staff carry no salary).
+    const structures = await SalaryStructure.find({ schoolId }).select("userId basicSalary").lean();
+    const basicOf = new Map(structures.map((x) => [String(x.userId), Number(x.basicSalary || 0)]));
+
     const rows = [
       ...teachers.map((t) => ({
         type: "Teacher",
@@ -395,7 +400,7 @@ export const generateMPOStaffReport = async (req, res) => {
         mpoNo: t.mpoNo || "",
         indexNo: t.indexNo || "",
         bankAccount: t.bankAccount || "",
-        basic: Number(t.basic || t.salary || 0),
+        basic: basicOf.get(String(t.userId)) || 0,
         houseRent: Number(t.houseRent || 0),
         medical: Number(t.medical || 0),
         transport: Number(t.transportAllowance || 0),
@@ -415,7 +420,7 @@ export const generateMPOStaffReport = async (req, res) => {
         mpoNo: s.mpoNo || "",
         indexNo: s.indexNo || "",
         bankAccount: s.bankAccount || "",
-        basic: Number(s.basic || s.salary || 0),
+        basic: basicOf.get(String(s.userId)) || 0,
         houseRent: Number(s.houseRent || 0),
         medical: Number(s.medical || 0),
         transport: Number(s.transportAllowance || 0),

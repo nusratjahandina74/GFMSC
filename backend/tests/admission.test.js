@@ -71,7 +71,7 @@ test("pipeline: enroll only from SELECTED; admit card on SHORTLISTED; seat limit
   assert.equal((await request(app).patch(`/api/admissions/${id2}/status`).set(auth(tokA)).send({ status: "SELECTED" })).status, 409);
   const en = await request(app).patch(`/api/admissions/${id}/enroll`).set(auth(tokA)).send({ section: "A" });
   assert.equal(en.status, 200, JSON.stringify(en.body));
-  assert.ok(en.body.guardian?.temporaryPassword); assert.equal(en.body.invoice.amount, 500);
+  assert.ok(en.body.guardian?.temporaryPassword); assert.equal(en.body.invoice, null, "enrolment must not create a fee invoice"); assert.equal(en.body.admissionFeeDue.amount, 500);
   const Guardian = (await import("../src/models/Guardian.js")).default;
   assert.equal((await Guardian.findById(en.body.guardian._id)).children.length, 1);
   // public circular reflects the filled seat

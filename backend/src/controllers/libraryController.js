@@ -13,7 +13,7 @@ import { withTxn } from "../utils/txn.js";
 import { safeRegex } from "../utils/safeRegex.js";
 
 const DAY = 24 * 60 * 60 * 1000;
-const DEFAULT_SETTINGS = { studentLoanDays: 7, teacherLoanDays: 30, finePerDay: 5, teacherFineApplies: false, autoAddFineToFees: false };
+const DEFAULT_SETTINGS = { studentLoanDays: 7, teacherLoanDays: 30, finePerDay: 5, teacherFineApplies: false, autoAddFineToFees: false /* retired */ };
 const ISSUE_POPULATE = [
   ["bookId", "title author isbn category shelfLocation"],
   ["studentId", "studentName studentId className section classRoll fathersPhone mothersPhone"],
@@ -68,7 +68,7 @@ const decorateAll = async (docs) => {
 // refusal or { code: 201, invoice }. The library record is claimed atomically first, so a double click (or the
 // auto-link racing a manual one) can never create two invoices for the same fine.
 const linkFineToFees = async (req, issueId) => {
-  const schoolId = req.user.schoolId;
+  const schoolId = req.tenantId || req.user.schoolId; // superAdmin: the school selected in the finance console
   const issue = await BookIssue.findOne({ _id: issueId, schoolId }).populate("bookId", "title");
   if (!issue) return { code: 404, message: "Issue record not found" };
   if (issue.borrowerType !== "student" || !issue.studentId) return { code: 400, message: "Only student fines can be added to Fees & Dues" };
@@ -104,20 +104,10 @@ const linkFineToFees = async (req, issueId) => {
   }
 };
 
-// Used right after a return / mark-lost: honours the school's "auto add fine to Fees & Dues" switch.
-// Never throws — the return itself has already succeeded and must not be reported as failed.
-const autoLinkFine = async (req, issue) => {
-  try {
-    if (issue.borrowerType !== "student" || !(issue.fineAmount > 0) || issue.fineWaived) return null;
-    const settings = await getSettings(req.user.schoolId);
-    if (!settings.autoAddFineToFees) return null;
-    const out = await linkFineToFees(req, issue._id);
-    return out.code === 201 ? { invoiceNo: out.invoice.invoiceNo } : null;
-  } catch (e) {
-    console.error("Auto-link library fine failed:", e);
-    return null;
-  }
-};
+// CENTRALISED FINANCE: returning / losing a book NEVER creates a fee invoice any more — the librarian / school admin
+// has no financial power. The fine stays on the library record; only the super admin can push it into Fees & Dues
+// (POST /issues/:id/to-fees). Kept as a function so the callers (and their response shape) stay unchanged.
+const autoLinkFine = async () => null;
 
 // Resolves the logged-in student/teacher to their borrower record. Returns { type, id } or null.
 const resolveSelfBorrower = async (req) => {
@@ -595,7 +585,7 @@ export const updateLibrarySettings = async (req, res) => {
     const err = num("studentLoanDays", 1, 365) || num("teacherLoanDays", 1, 365) || num("finePerDay", 0, 10000);
     if (err) return res.status(400).json({ message: err });
     if (b.teacherFineApplies !== undefined) set.teacherFineApplies = !!b.teacherFineApplies;
-    if (b.autoAddFineToFees !== undefined) set.autoAddFineToFees = !!b.autoAddFineToFees;
+    // autoAddFineToFees is retired (centralised finance): the switch can no longer be turned on.
     const settings = await LibrarySettings.findOneAndUpdate(
       { schoolId: req.user.schoolId },
       { $set: set, $setOnInsert: { schoolId: req.user.schoolId } },

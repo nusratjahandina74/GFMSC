@@ -11,14 +11,15 @@ import { authMiddleware } from "../middleware/authMiddleware.js";
 import { requirePermission } from "../config/permissions.js";
 import { runMonthlyFeeGeneration } from "../jobs/monthlyFeeCron.js";
 import { objectIdParam } from "../middleware/validate.js";
+import { requireSchoolScope } from "../middleware/schoolScope.js";
 
 const router = express.Router();
 router.param("invoiceId", objectIdParam);
 router.param("studentId", objectIdParam);
 
-// Admin only routes
-router.post("/", authMiddleware(), requirePermission("invoice:write"), createInvoice);
-router.post("/bulk", authMiddleware(), requirePermission("invoice:write"), bulkGenerateInvoices);
+// superAdmin-only finance routes (centralised finance). The school admin has no access.
+router.post("/", authMiddleware(), requirePermission("invoice:write"), requireSchoolScope, createInvoice);
+router.post("/bulk", authMiddleware(), requirePermission("invoice:write"), requireSchoolScope, bulkGenerateInvoices);
 
 // Manual trigger for the automated monthly fee job (superAdmin only) — lets
 // you re-run/backfill the current month's invoices on demand instead of
@@ -33,11 +34,11 @@ router.post("/generate-monthly", authMiddleware(["superAdmin"]), async (req, res
     res.status(500).json({ message: "Something went wrong. Please try again." });
   }
 });
-router.get("/", authMiddleware(), requirePermission("invoice:write"), getInvoices);
-router.get("/dues-summary", authMiddleware(), requirePermission("invoice:write"), getDuesSummary);
-router.patch("/:invoiceId/status", authMiddleware(), requirePermission("invoice:write"), updateInvoiceStatus);
+router.get("/", authMiddleware(), requirePermission("invoice:write"), requireSchoolScope, getInvoices);
+router.get("/dues-summary", authMiddleware(), requirePermission("invoice:write"), requireSchoolScope, getDuesSummary);
+router.patch("/:invoiceId/status", authMiddleware(), requirePermission("invoice:write"), requireSchoolScope, updateInvoiceStatus);
 
 // Allow students to access their own invoices
-router.get("/student/:studentId", authMiddleware(), requirePermission("invoice:write", "invoice:read:own"), getStudentInvoices);
+router.get("/student/:studentId", authMiddleware(), requirePermission("invoice:write", "invoice:read:own"), requireSchoolScope, getStudentInvoices);
 
 export default router;

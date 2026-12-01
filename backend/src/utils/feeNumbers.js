@@ -24,9 +24,6 @@ export const reserveReceiptNos = async (schoolId, count, date = new Date()) => {
 
 export const nextReceiptNo = async (schoolId, date = new Date()) => (await reserveReceiptNos(schoolId, 1, date))[0];
 
-export const nextSaasInvoiceNo = async (schoolId, date = new Date()) =>
-  `SAAS-${stamp(date)}-${pad(await nextSeq(`saasInvoice:${schoolId}`), 4)}`;
-
 // "2026-01" style month key in Bangladesh time (matches the monthly cron).
 export const monthKey = (date = new Date()) =>
   new Intl.DateTimeFormat("en-CA", { timeZone: process.env.APP_TIMEZONE || "Asia/Dhaka", year: "numeric", month: "2-digit" })

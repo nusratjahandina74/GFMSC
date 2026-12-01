@@ -103,7 +103,7 @@ test("a late FAIL/CANCEL callback can never undo a verified success", async () =
 test("C04/C06 style cross-school: school B admin cannot start a payment for school A's invoice", async () => {
   const inv = await mkInvoice(A._id, stuA._id, { month: "2026-09" });
   const r = await start(tokAdminB, inv);
-  assert.equal(r.status, 404);
+  assert.equal(r.status, 403, "school admins hold no payment permission at all (centralised finance)");
 });
 
 test("a student cannot pay (or even see) ANOTHER student's invoice in the same school", async () => {
@@ -111,14 +111,16 @@ test("a student cannot pay (or even see) ANOTHER student's invoice in the same s
   assert.equal((await start(tokStuA2, inv)).status, 404);
 });
 
-test("C05: payments list is own-only for students and school-scoped for staff", async () => {
+test("C05: payments list is own-only for students; school admins are locked out (centralised finance)", async () => {
   await Payment.create({ schoolId: A._id, studentId: stuA._id, month: "2026-01", amountPaid: 100, method: "cash" });
   assert.equal((await request(app).get(`/api/payments/student/${stuA._id}`).set(auth(tokStuA2))).status, 403);
   assert.equal((await request(app).get(`/api/payments/student/${stuA._id}`).set(auth(tokStuA))).status, 200);
-  assert.equal((await request(app).get(`/api/payments/student/${stuA._id}`).set(auth(tokAdminB))).status, 404);
-  const ok = await request(app).get(`/api/payments/student/${stuA._id}`).set(auth(tokAdminA));
+  // Centralised finance: school admins have no access to payment records any more.
+  assert.equal((await request(app).get(`/api/payments/student/${stuA._id}`).set(auth(tokAdminB))).status, 403);
+  assert.equal((await request(app).get(`/api/payments/student/${stuA._id}`).set(auth(tokAdminA))).status, 403);
+  const ok = await request(app).get(`/api/payments/student/${stuA._id}`).set(auth(tokStuA));
   assert.equal(ok.status, 200); assert.ok(ok.body.total >= 1);
-  assert.equal((await request(app).get("/api/payments/student/not-an-id").set(auth(tokAdminA))).status, 400);
+  assert.equal((await request(app).get("/api/payments/student/not-an-id").set(auth(tokStuA))).status, 400);
 });
 
 test("M08: Idempotency-Key and double-click return the same transaction (no duplicates)", async () => {

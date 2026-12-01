@@ -280,98 +280,106 @@ export const getDailyStaffAttendance = async (req, res) => {
 // ============================ MONTHLY (admin / super) =======================
 // Per person: day-wise in/out, present / late / leave / absent counts. Fridays
 // are off days and never counted; today only counts once the person has a record.
+// Month-wise attendance of every active teacher / staff account of ONE school.
+// Shared by the attendance screens and by HR & Payroll (payroll is computed from
+// exactly the attendance the school admin entered — same counting rules, one source).
+export const computeMonthlyAttendance = async (schoolId, month, roleFilter) => {
+  const today = todayStr();
+  const dates = monthDates(month);
+  const offDates = dates.filter(isOffDay);
+  const workingDates = dates.filter((d) => !isOffDay(d));
+  const pastWorking = workingDates.filter((d) => d < today); // strictly before today
+
+  const people = await loadPeople(schoolId, roleFilter);
+  const ids = people.map((p) => p.userId);
+  const [records, leaves] = await Promise.all([
+    StaffAttendance.find({ schoolId, userId: { $in: ids }, date: { $gte: dates[0], $lte: dates[dates.length - 1] } }).lean(),
+    loadApprovedLeaves(schoolId, ids, dates[0], dates[dates.length - 1]),
+  ]);
+  const byUser = new Map();
+  records.forEach((r) => {
+    const k = String(r.userId);
+    if (!byUser.has(k)) byUser.set(k, new Map());
+    byUser.get(k).set(r.date, r);
+  });
+  const leavesByUser = new Map();
+  leaves.forEach((l) => {
+    const k = String(l.applicantId);
+    if (!leavesByUser.has(k)) leavesByUser.set(k, []);
+    leavesByUser.get(k).push(l);
+  });
+
+  const staff = people.map((p) => {
+    const recs = byUser.get(String(p.userId)) || new Map();
+    const myLeaves = leavesByUser.get(String(p.userId)) || [];
+    let present = 0, late = 0, leave = 0, absent = 0, counted = 0, unmarked = 0;
+    const days = [];
+
+    for (const d of dates) {
+      const r = recs.get(d);
+      const off = isOffDay(d);
+      const future = d > today;
+      let status = "";
+      if (r) status = r.status;
+      else if (!future && onLeave(myLeaves, d) && !off) status = "leave";
+      else if (off) status = "off";
+      else if (future || d === today) status = "";
+      else status = "absent";
+
+      // Day list: every recorded day (even a Friday someone worked) + leave / absent days.
+      const blank = { checkInTime: null, checkOutTime: null, inTime: "", outTime: "", note: "" };
+      if (r) days.push(shapeRecord(r));
+      else if (status === "leave") days.push({ date: d, status: "leave", source: "leave-request", ...blank });
+      else if (status === "absent") days.push({ date: d, status: "absent", source: "", ...blank });
+
+      // Counting: working days up to yesterday, plus today when a record exists.
+      const countable = !off && (d < today || (d === today && !!r));
+      if (!countable) continue;
+      counted++;
+      if (status === "present") present++;
+      else if (status === "late") late++;
+      else if (status === "leave") leave++;
+      else { absent++; if (!r) unmarked++; } // unmarked = past working day nobody entered attendance for
+    }
+
+    const attended = present + late;
+    const expected = Math.max(counted - leave, 0);
+    return {
+      userId: p.userId,
+      name: p.name,
+      email: p.email,
+      role: p.role,
+      detail: p.detail,
+      days,
+      presentDays: attended, // came in (on time + late)
+      lateDays: late,
+      leaveDays: leave,
+      absentDays: absent,
+      unmarkedDays: unmarked, // included in absentDays for the attendance screens, but NOT confirmed absences
+      countedDays: counted,
+      percentage: expected > 0 ? Number(Math.min((attended / expected) * 100, 100).toFixed(1)) : 0,
+    };
+  });
+
+  return {
+    month,
+    today,
+    weeklyOff: "Friday",
+    offDates,
+    totalWorkingDays: workingDates.length,
+    elapsedWorkingDays: pastWorking.length,
+    staff,
+  };
+};
+
 export const getMonthlyStaffAttendance = async (req, res) => {
   try {
     const schoolId = resolveSchool(req);
     if (!schoolId) {
       return res.status(400).json({ message: req.user.role === "superAdmin" ? "Please select a school." : "Your account is not linked to a school." });
     }
-    const today = todayStr();
-    const month = MONTH_RE.test(String(req.query.month || "")) ? req.query.month : today.slice(0, 7);
-    const dates = monthDates(month);
-    const offDates = dates.filter(isOffDay);
-    const workingDates = dates.filter((d) => !isOffDay(d));
-    const pastWorking = workingDates.filter((d) => d < today); // strictly before today
-
-    const people = await loadPeople(schoolId, req.query.role);
-    const ids = people.map((p) => p.userId);
-    const [records, leaves] = await Promise.all([
-      StaffAttendance.find({ schoolId, userId: { $in: ids }, date: { $gte: dates[0], $lte: dates[dates.length - 1] } }).lean(),
-      loadApprovedLeaves(schoolId, ids, dates[0], dates[dates.length - 1]),
-    ]);
-    const byUser = new Map();
-    records.forEach((r) => {
-      const k = String(r.userId);
-      if (!byUser.has(k)) byUser.set(k, new Map());
-      byUser.get(k).set(r.date, r);
-    });
-    const leavesByUser = new Map();
-    leaves.forEach((l) => {
-      const k = String(l.applicantId);
-      if (!leavesByUser.has(k)) leavesByUser.set(k, []);
-      leavesByUser.get(k).push(l);
-    });
-
-    const staff = people.map((p) => {
-      const recs = byUser.get(String(p.userId)) || new Map();
-      const myLeaves = leavesByUser.get(String(p.userId)) || [];
-      let present = 0, late = 0, leave = 0, absent = 0, counted = 0;
-      const days = [];
-
-      for (const d of dates) {
-        const r = recs.get(d);
-        const off = isOffDay(d);
-        const future = d > today;
-        let status = "";
-        if (r) status = r.status;
-        else if (!future && onLeave(myLeaves, d) && !off) status = "leave";
-        else if (off) status = "off";
-        else if (future || d === today) status = "";
-        else status = "absent";
-
-        // Day list: every recorded day (even a Friday someone worked) + leave / absent days.
-        const blank = { checkInTime: null, checkOutTime: null, inTime: "", outTime: "", note: "" };
-        if (r) days.push(shapeRecord(r));
-        else if (status === "leave") days.push({ date: d, status: "leave", source: "leave-request", ...blank });
-        else if (status === "absent") days.push({ date: d, status: "absent", source: "", ...blank });
-
-        // Counting: working days up to yesterday, plus today when a record exists.
-        const countable = !off && (d < today || (d === today && !!r));
-        if (!countable) continue;
-        counted++;
-        if (status === "present") present++;
-        else if (status === "late") late++;
-        else if (status === "leave") leave++;
-        else absent++;
-      }
-
-      const attended = present + late;
-      const expected = Math.max(counted - leave, 0);
-      return {
-        userId: p.userId,
-        name: p.name,
-        email: p.email,
-        role: p.role,
-        detail: p.detail,
-        days,
-        presentDays: attended, // came in (on time + late)
-        lateDays: late,
-        leaveDays: leave,
-        absentDays: absent,
-        countedDays: counted,
-        percentage: expected > 0 ? Number(Math.min((attended / expected) * 100, 100).toFixed(1)) : 0,
-      };
-    });
-
-    res.json({
-      month,
-      today,
-      weeklyOff: "Friday",
-      offDates,
-      totalWorkingDays: workingDates.length,
-      elapsedWorkingDays: pastWorking.length,
-      staff,
-    });
+    const month = MONTH_RE.test(String(req.query.month || "")) ? req.query.month : todayStr().slice(0, 7);
+    res.json(await computeMonthlyAttendance(schoolId, month, req.query.role));
   } catch (error) {
     console.error("[staffAttendanceController.getMonthlyStaffAttendance]", error);
     res.status(500).json({ message: "Something went wrong. Please try again." });

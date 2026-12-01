@@ -12,7 +12,9 @@ const staffSchema = new mongoose.Schema(
     schoolId: { type: mongoose.Schema.Types.ObjectId, ref: "School", required: false },
 
     mpoIndexNumber: { type: String, trim: true, default: "" },
-    basicSalary: { type: Number, default: 0 },
+    // LEGACY (read-only, hidden from every API): salaries now live in SalaryStructure and are
+    // managed by the superAdmin only. Kept solely so migratePayroll.js can copy old values over.
+    basicSalary: { type: Number, default: 0, select: false },
   },
   { timestamps: true }
 );

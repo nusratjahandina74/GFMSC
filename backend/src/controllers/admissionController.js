@@ -6,12 +6,9 @@ import Student from "../models/Student.js";
 import Guardian from "../models/Guardian.js";
 import School from "../models/School.js";
 import Teacher from "../models/Teacher.js";
-import FeeHead from "../models/FeeHead.js";
-import FeeInvoice from "../models/FeeInvoice.js";
 import { reserveSeq } from "../models/Counter.js";
 import { ADMISSION_STATUSES, SEAT_HOLDING_STATUSES } from "../models/Admission.js";
 import { generateTempPassword } from "../utils/password.js";
-import { nextInvoiceNo } from "../utils/feeNumbers.js";
 import { safeRegex } from "../utils/safeRegex.js";
 import { audit } from "../utils/audit.js";
 import { sendEmail, credentialsEmailHtml } from "../utils/mailer.js";
@@ -448,24 +445,13 @@ const guardianLoginId = (admission) => {
   return bd ? `0${bd.slice(3)}` : String(admission.fathersPhone).replace(/\D/g, "");
 };
 
-// Admission fee invoice in the existing Fees & Dues module (creates the "ADMISSION" head on first use).
-const issueAdmissionInvoice = async ({ schoolId, student, settings, userId }) => {
+// CENTRALISED FINANCE: enrolling a student never creates a fee invoice any more (the school admin has no financial
+// power). This only reports the admission fee configured for the class so the super admin can bill it from
+// Fees & Collection (ADMISSION head).
+const admissionFeeFor = ({ student, settings }) => {
   const cfg = (settings.classes || []).find((c) => c.className === student.className);
   const amount = cfg?.admissionFee ?? settings.admissionFee ?? 0;
-  if (!(amount > 0)) return null;
-  let head = await FeeHead.findOne({ schoolId, code: "ADMISSION" });
-  if (!head) {
-    try { head = await FeeHead.create({ schoolId, name: "Admission Fee", code: "ADMISSION", frequency: "ONE_TIME", description: "One-time fee charged on enrolment", createdBy: userId || null }); }
-    catch (e) { if (e.code !== 11000) throw e; head = await FeeHead.findOne({ schoolId, code: "ADMISSION" }); }
-  }
-  const now = new Date();
-  return FeeInvoice.create({
-    schoolId, studentId: student._id, invoiceNo: await nextInvoiceNo(schoolId), feeHeadId: head._id, feeHeadName: head.name,
-    studentName: student.studentName, className: student.className, section: student.section || "", classRoll: student.classRoll,
-    sessionYear: student.sessionYear, description: "Admission fee", issueDate: now, dueDate: new Date(now.getTime() + 7 * 86_400_000),
-    baseAmount: amount, amount, paidAmount: 0, balance: amount, status: "UNPAID", createdBy: userId || null,
-    meta: { source: "admission" },
-  });
+  return amount > 0 ? { amount, className: student.className } : null;
 };
 
 // Links the child to an existing guardian (same school, same login id or phone) or creates a new account.
@@ -519,11 +505,11 @@ const enrollClaimed = async ({ admission, schoolId, section, req }) => {
 
   const warnings = [];
   const settings = await loadSettings(schoolId);
-  let g = null, invoice = null;
+  let g = null;
   try { g = await upsertGuardian({ schoolId, admission, student }); if (g.conflict) warnings.push("Guardian login ID is already used by another account, so the guardian was not linked automatically."); }
   catch (e) { console.error("Enroll: guardian error", e); warnings.push("Student was enrolled but the guardian account could not be created."); }
-  try { invoice = await issueAdmissionInvoice({ schoolId, student, settings, userId: req.user.userId }); }
-  catch (e) { console.error("Enroll: invoice error", e); warnings.push("Student was enrolled but the admission fee invoice could not be created."); }
+  const admissionFeeDue = admissionFeeFor({ student, settings });
+  if (admissionFeeDue) warnings.push(`Admission fee of BDT ${admissionFeeDue.amount} is due. The super admin issues this invoice from Fees & Collection.`);
 
   await Admission.updateOne({ _id: admission._id, schoolId }, { $set: { approvedStudentId: student._id, guardianId: g?.guardian?._id || null, admittedAt: new Date() } });
 
@@ -538,11 +524,12 @@ const enrollClaimed = async ({ admission, schoolId, section, req }) => {
     try { emailSent = !!(await sendEmail({ to: admission.guardianEmail, subject: `${sname} - Admission confirmed`, html: credentialsEmailHtml({ name: admission.fathersName, role: "Guardian", email: g.loginId, tempPassword: g.password, loginUrl: `${FRONTEND_URL}/login` }) })).sent; } catch (e) { console.error("Enroll: email error", e?.message); }
   }
 
-  audit(req, "admission.enroll", { entityType: "Admission", entityId: admission._id, summary: `${admission.applicantName} enrolled as ${student.studentId}`, meta: { studentId: student.studentId, guardianCreated: !!g?.isNew, invoiceNo: invoice?.invoiceNo } });
+  audit(req, "admission.enroll", { entityType: "Admission", entityId: admission._id, summary: `${admission.applicantName} enrolled as ${student.studentId}`, meta: { studentId: student.studentId, guardianCreated: !!g?.isNew, admissionFeeDue: admissionFeeDue?.amount || 0 } });
   return {
     student, temporaryPassword,
     guardian: g?.guardian ? { _id: g.guardian._id, loginId: g.loginId, isNew: g.isNew, temporaryPassword: g.password } : null,
-    invoice: invoice ? { _id: invoice._id, invoiceNo: invoice.invoiceNo, amount: invoice.amount, dueDate: invoice.dueDate } : null,
+    invoice: null, // no invoice is created at enrolment (centralised finance)
+    admissionFeeDue,
     emailSent, warnings,
   };
 };

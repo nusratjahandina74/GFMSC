@@ -112,7 +112,7 @@ export const getFeesContext = async (req, res) => {
     const base = {
       role,
       needSchool: false,
-      readOnly: role !== "schoolAdmin",
+      readOnly: role !== "superAdmin",
       schoolId: String(schoolId),
       schools: [],
       classes: [...new Set(classList)].sort(),
@@ -292,6 +292,17 @@ export const guardianPayOnline = async (req, res) => {
 // ===========================================================================
 // Student (read-only)
 // ===========================================================================
+// Student — the payment receipts the super admin issued for THIS student (read-only; own rows only).
+export const studentReceipts = async (req, res) => {
+  try {
+    const schoolId = resolveSchoolId(req, req.query.schoolId);
+    const payments = await FeePayment.find({ schoolId, studentId: req.user.userId, status: "SUCCESS" }).sort({ paymentDate: -1, createdAt: -1 }).limit(200).lean();
+    return res.json({ readOnly: true, school: await schoolBranding(schoolId), receipts: payments.map(leanPayment) });
+  } catch (e) {
+    return handle(res, e, "studentReceipts");
+  }
+};
+
 export const studentStatus = async (req, res) => {
   try {
     const schoolId = resolveSchoolId(req, req.query.schoolId);

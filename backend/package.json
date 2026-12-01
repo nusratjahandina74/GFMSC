@@ -8,7 +8,8 @@
     "dev": "nodemon server.js",
     "test": "node --test --test-concurrency=1 \"tests/**/*.test.js\"",
     "create-superadmin": "node src/scripts/createSuperAdmin.js",
-    "migrate:fees-dues": "node src/scripts/migrateFeesDues.js"
+    "migrate:fees-dues": "node src/scripts/migrateFeesDues.js",
+    "migrate:payroll": "node src/scripts/migratePayroll.js"
   },
   "keywords": [],
   "author": "",

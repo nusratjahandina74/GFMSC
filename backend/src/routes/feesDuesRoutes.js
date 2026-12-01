@@ -2,6 +2,7 @@ import express from "express";
 import { authMiddleware } from "../middleware/authMiddleware.js";
 import { requirePermission } from "../config/permissions.js";
 import { objectIdParam } from "../middleware/validate.js";
+import { requireSchoolScope } from "../middleware/schoolScope.js";
 
 import {
   listHeads, createHead, updateHead, deleteHead,
@@ -19,18 +20,21 @@ import {
 
 import {
   getFeesContext, guardianChildren, guardianChildInvoices, guardianChildReceipts,
-  guardianPayManual, guardianPayOnline, studentStatus, teacherClassStatus,
+  guardianPayManual, guardianPayOnline, studentStatus, studentReceipts, teacherClassStatus,
   bkashCallback, sslcommerzSuccess, sslcommerzIpn, sslcommerzFail, sslcommerzCancel,
 } from "../controllers/feeSelfController.js";
 
-import {
-  listSupportInvoices, listSupportPayments, listSupportAuditLogs, getSupportLedger,
-  listSaasSubscriptions, getSaasSubscription, upsertSaasSubscription,
-  createSaasInvoice, updateSaasInvoice,
-} from "../controllers/feeSuperAdminController.js";
 
 // Fees & Dues module — mounted at /api/fees-dues.
 //
+// CENTRALISED FINANCE: every management route (fee heads, structures, waivers,
+// invoices, receipts, manual approvals, ledger, reminders, gateway config, audit)
+// is superAdmin-only. `requireSchoolScope` then demands an explicit ?schoolId= /
+// body.schoolId and pins the request to that ONE school through the tenant
+// context, so every query is forced to school_id. The school admin has no access.
+// Guardian / student / class-teacher self routes are unchanged (own school only).
+//
+// (Legacy header kept below for the self-service rules.)
 // RBAC + multi-tenancy:
 //   * Every non-public route authenticates FIRST (authMiddleware) then applies a
 //     fine-grained permission (requirePermission); superAdmin implicitly passes
@@ -64,55 +68,55 @@ const ALL_ROLES = ["superAdmin", "schoolAdmin", "teacher", "student", "guardian"
 router.get("/context", authMiddleware(ALL_ROLES), getFeesContext);
 
 // ===========================================================================
-// School Admin — payment configuration (gateways, manual banking, late fine)
+// Super Admin — payment configuration (gateways, manual banking, late fine)
 // ===========================================================================
-router.get("/config", authMiddleware(), requirePermission("paymentconfig:manage"), getConfig);
-router.put("/config", authMiddleware(), requirePermission("paymentconfig:manage"), updateConfig);
-router.get("/config/gateway-status", authMiddleware(), requirePermission("paymentconfig:manage"), getGatewayStatusHandler);
+router.get("/config", authMiddleware(), requirePermission("paymentconfig:manage"), requireSchoolScope, getConfig);
+router.put("/config", authMiddleware(), requirePermission("paymentconfig:manage"), requireSchoolScope, updateConfig);
+router.get("/config/gateway-status", authMiddleware(), requirePermission("paymentconfig:manage"), requireSchoolScope, getGatewayStatusHandler);
 
 // ---- Dynamic fee heads (categories) ----
-router.get("/fee-heads", authMiddleware(), requirePermission("fees:read"), listHeads);
-router.post("/fee-heads", authMiddleware(), requirePermission("feehead:manage"), createHead);
-router.put("/fee-heads/:id", authMiddleware(), requirePermission("feehead:manage"), updateHead);
-router.delete("/fee-heads/:id", authMiddleware(), requirePermission("feehead:manage"), deleteHead);
+router.get("/fee-heads", authMiddleware(), requirePermission("fees:read"), requireSchoolScope, listHeads);
+router.post("/fee-heads", authMiddleware(), requirePermission("feehead:manage"), requireSchoolScope, createHead);
+router.put("/fee-heads/:id", authMiddleware(), requirePermission("feehead:manage"), requireSchoolScope, updateHead);
+router.delete("/fee-heads/:id", authMiddleware(), requirePermission("feehead:manage"), requireSchoolScope, deleteHead);
 
 // ---- Fee structures (price per class/section for a head) ----
-router.get("/fee-structures", authMiddleware(), requirePermission("fees:read"), listStructures);
-router.post("/fee-structures", authMiddleware(), requirePermission("feestructure:manage"), createStructure);
-router.put("/fee-structures/:id", authMiddleware(), requirePermission("feestructure:manage"), updateStructure);
-router.delete("/fee-structures/:id", authMiddleware(), requirePermission("feestructure:manage"), deleteStructure);
+router.get("/fee-structures", authMiddleware(), requirePermission("fees:read"), requireSchoolScope, listStructures);
+router.post("/fee-structures", authMiddleware(), requirePermission("feestructure:manage"), requireSchoolScope, createStructure);
+router.put("/fee-structures/:id", authMiddleware(), requirePermission("feestructure:manage"), requireSchoolScope, updateStructure);
+router.delete("/fee-structures/:id", authMiddleware(), requirePermission("feestructure:manage"), requireSchoolScope, deleteStructure);
 
 // ---- Student waivers / scholarships ----
-router.get("/waivers", authMiddleware(), requirePermission("fees:read"), listWaivers);
-router.post("/waivers", authMiddleware(), requirePermission("waiver:manage"), createWaiver);
-router.put("/waivers/:id", authMiddleware(), requirePermission("waiver:manage"), updateWaiver);
-router.delete("/waivers/:id", authMiddleware(), requirePermission("waiver:manage"), deleteWaiver);
+router.get("/waivers", authMiddleware(), requirePermission("fees:read"), requireSchoolScope, listWaivers);
+router.post("/waivers", authMiddleware(), requirePermission("waiver:manage"), requireSchoolScope, createWaiver);
+router.put("/waivers/:id", authMiddleware(), requirePermission("waiver:manage"), requireSchoolScope, updateWaiver);
+router.delete("/waivers/:id", authMiddleware(), requirePermission("waiver:manage"), requireSchoolScope, deleteWaiver);
 
 // ===========================================================================
-// School Admin — accounting (invoices, receipts, cash counter, verification)
+// Super Admin — accounting (invoices, receipts, cash counter, verification)
 // ===========================================================================
-router.get("/invoices", authMiddleware(), requirePermission("fees:read"), listInvoices);
-router.post("/invoices/generate", authMiddleware(), requirePermission("fees:record"), generateInvoicesHandler);
-router.get("/invoices/:id", authMiddleware(), requirePermission("fees:read"), getInvoice);
-router.post("/invoices/:id/void", authMiddleware(), requirePermission("fees:void"), voidInvoiceHandler);
+router.get("/invoices", authMiddleware(), requirePermission("fees:read"), requireSchoolScope, listInvoices);
+router.post("/invoices/generate", authMiddleware(), requirePermission("fees:record"), requireSchoolScope, generateInvoicesHandler);
+router.get("/invoices/:id", authMiddleware(), requirePermission("fees:read"), requireSchoolScope, getInvoice);
+router.post("/invoices/:id/void", authMiddleware(), requirePermission("fees:void"), requireSchoolScope, voidInvoiceHandler);
 
-router.get("/payments", authMiddleware(), requirePermission("fees:read"), listPayments);
-router.post("/payments/collect", authMiddleware(), requirePermission("fees:record"), collectPaymentHandler);
-router.get("/payments/:id", authMiddleware(), requirePermission("fees:read"), getPayment);
-router.post("/payments/:id/void", authMiddleware(), requirePermission("fees:void"), voidPaymentHandler);
+router.get("/payments", authMiddleware(), requirePermission("fees:read"), requireSchoolScope, listPayments);
+router.post("/payments/collect", authMiddleware(), requirePermission("fees:record"), requireSchoolScope, collectPaymentHandler);
+router.get("/payments/:id", authMiddleware(), requirePermission("fees:read"), requireSchoolScope, getPayment);
+router.post("/payments/:id/void", authMiddleware(), requirePermission("fees:void"), requireSchoolScope, voidPaymentHandler);
 
 // ---- Manual mobile-banking verification (bKash/Nagad TrxID approvals) ----
-router.get("/manual-payments", authMiddleware(), requirePermission("fees:verify"), listManualPayments);
-router.post("/manual-payments/:id/approve", authMiddleware(), requirePermission("fees:verify"), approveManualPaymentHandler);
-router.post("/manual-payments/:id/reject", authMiddleware(), requirePermission("fees:verify"), rejectManualPaymentHandler);
+router.get("/manual-payments", authMiddleware(), requirePermission("fees:verify"), requireSchoolScope, listManualPayments);
+router.post("/manual-payments/:id/approve", authMiddleware(), requirePermission("fees:verify"), requireSchoolScope, approveManualPaymentHandler);
+router.post("/manual-payments/:id/reject", authMiddleware(), requirePermission("fees:verify"), requireSchoolScope, rejectManualPaymentHandler);
 
 // ---- Financial dashboard, yearly student ledger, bulk due reminders ----
-router.get("/dashboard", authMiddleware(), requirePermission("fees:read"), getDashboard);
-router.get("/ledger/:studentIdentifier", authMiddleware(), requirePermission("fees:read"), getLedger);
-router.post("/reminders", authMiddleware(), requirePermission("fees:remind"), sendRemindersHandler);
+router.get("/dashboard", authMiddleware(), requirePermission("fees:read"), requireSchoolScope, getDashboard);
+router.get("/ledger/:studentIdentifier", authMiddleware(), requirePermission("fees:read"), requireSchoolScope, getLedger);
+router.post("/reminders", authMiddleware(), requirePermission("fees:remind"), requireSchoolScope, sendRemindersHandler);
 
-// ---- Immutable fee audit trail (School Admin, own school only) ----
-router.get("/audit-logs", authMiddleware(), requirePermission("audit:read"), listAuditLogs);
+// ---- Immutable fee audit trail (Super Admin, selected school only) ----
+router.get("/audit-logs", authMiddleware(), requirePermission("fees:read"), requireSchoolScope, listAuditLogs);
 
 // ===========================================================================
 // Guardian — child switcher, due summary, invoices, receipts, payment
@@ -127,27 +131,11 @@ router.post("/guardian/pay/online", authMiddleware(), requirePermission("fees:gu
 // Student — strictly read-only fee status + due-reminder flag
 // ===========================================================================
 router.get("/student/status", authMiddleware(), requirePermission("fees:student:read"), studentStatus);
+router.get("/student/receipts", authMiddleware(), requirePermission("fees:student:read"), studentReceipts);
 
 // ===========================================================================
 // Teacher — Class Teacher only: PAID / DUE status (NO monetary amounts)
 // ===========================================================================
 router.get("/teacher/class-status", authMiddleware(), requirePermission("fees:class:status"), teacherClassStatus);
-
-// ===========================================================================
-// Super Admin — read-only support view over any school (?schoolId= required)
-// ===========================================================================
-router.get("/support/invoices", authMiddleware(), requirePermission("fees:support:read"), listSupportInvoices);
-router.get("/support/payments", authMiddleware(), requirePermission("fees:support:read"), listSupportPayments);
-router.get("/support/audit-logs", authMiddleware(), requirePermission("fees:support:read"), listSupportAuditLogs);
-router.get("/support/ledger/:studentIdentifier", authMiddleware(), requirePermission("fees:support:read"), getSupportLedger);
-
-// ===========================================================================
-// Super Admin — SaaS subscriptions + platform billing
-// ===========================================================================
-router.get("/saas/subscriptions", authMiddleware(), requirePermission("saas:manage"), listSaasSubscriptions);
-router.get("/saas/subscriptions/:schoolId", authMiddleware(), requirePermission("saas:manage"), getSaasSubscription);
-router.put("/saas/subscriptions/:schoolId", authMiddleware(), requirePermission("saas:manage"), upsertSaasSubscription);
-router.post("/saas/subscriptions/:schoolId/invoices", authMiddleware(), requirePermission("saas:manage"), createSaasInvoice);
-router.patch("/saas/subscriptions/:schoolId/invoices/:invoiceId", authMiddleware(), requirePermission("saas:manage"), updateSaasInvoice);
 
 export default router;

@@ -19,6 +19,7 @@ import {
   Loader2,
   UserPlus,
   ClipboardList,
+  Banknote,
 } from "lucide-react";
 import { Button } from "../components/ui/button";
 import ThemeToggle from "../components/ThemeToggle";
@@ -212,6 +213,12 @@ function DashboardLayout() {
           icon: CalendarDays,
         },
         {
+          // Read-only: payslips are generated and paid by the super admin.
+          name: "My Payslips",
+          path: "/dashboard/my-payslips",
+          icon: Banknote,
+        },
+        {
           name: "My Profile",
           path: "/dashboard/profile",
           icon: Settings,
@@ -323,6 +330,11 @@ function DashboardLayout() {
           name: "My Leaves",
           path: "/dashboard/my-leaves",
           icon: CalendarDays,
+        },
+        {
+          name: "My Payslips",
+          path: "/dashboard/my-payslips",
+          icon: Banknote,
         },
         {
           name: "My Profile",

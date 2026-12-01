@@ -10,10 +10,10 @@ const router = express.Router();
 router.param("studentId", objectIdParam);
 
 // ---- user-facing (JWT) ----
-router.post("/initiate", authMiddleware(["student", "schoolAdmin", "superAdmin"]), initiatePayment);
-router.get("/student/:studentId", authMiddleware(["student", "schoolAdmin", "superAdmin"]), getStudentPayments);
-router.get("/transaction/:transactionId", authMiddleware(["student", "schoolAdmin", "superAdmin"]), getTransactionStatus);
-router.post("/demo/complete", authMiddleware(["student", "schoolAdmin", "superAdmin"]), demoComplete); // 404 unless demo mode
+router.post("/initiate", authMiddleware(["student"]), initiatePayment);
+router.get("/student/:studentId", authMiddleware(["student"]), getStudentPayments);
+router.get("/transaction/:transactionId", authMiddleware(["student"]), getTransactionStatus);
+router.post("/demo/complete", authMiddleware(["student"]), demoComplete); // 404 unless demo mode
 
 // ---- gateway callbacks: unauthenticated BY DESIGN, but they trust NOTHING in the request.
 // Every one re-verifies with the gateway server-to-server (validation API / execute) before any money is recorded. ----

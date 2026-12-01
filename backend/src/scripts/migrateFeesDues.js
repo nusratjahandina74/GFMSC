@@ -1,13 +1,12 @@
 // Fees & Dues module — schema preparation + backfill migration.
 //
-// WHY THIS EXISTS: the Fees & Dues upgrade adds eight collections
+// WHY THIS EXISTS: the Fees & Dues upgrade adds seven collections
 // (FeeHead, FeeStructure, StudentWaiver, FeeInvoice, FeePayment, FeeAuditLog,
-// SchoolPaymentConfig, SaasSubscription) and — more importantly — it assumes
-// that every existing school already has (a) a payment-configuration row and
-// (b) a SaaS subscription row. Schools created before this release have
-// neither, which would make the admin panel and the platform billing screen
+// SchoolPaymentConfig) and — more importantly — it assumes
+// that every existing school already has a payment-configuration row. Schools
+// created before this release have none, which would make the finance console
 // look broken on first open. This script creates the indexes the module needs
-// and backfills those two per-school rows. It NEVER touches student money:
+// and backfills that per-school row. It NEVER touches student money:
 // no invoice or receipt is created, edited or deleted here.
 //
 // HOW TO RUN (from the backend/ folder, with your real MONGO_URI set):
@@ -31,7 +30,6 @@ import FeeInvoice from "../models/FeeInvoice.js";
 import FeePayment from "../models/FeePayment.js";
 import FeeAuditLog from "../models/FeeAuditLog.js";
 import SchoolPaymentConfig from "../models/SchoolPaymentConfig.js";
-import SaasSubscription from "../models/SaasSubscription.js";
 import School from "../models/School.js";
 
 dotenv.config();
@@ -44,7 +42,6 @@ const MODELS = [
   ["FeePayment", FeePayment],
   ["FeeAuditLog", FeeAuditLog],
   ["SchoolPaymentConfig", SchoolPaymentConfig],
-  ["SaasSubscription", SaasSubscription],
 ];
 
 async function run() {
@@ -63,7 +60,6 @@ async function run() {
   // 2) Backfill the two per-school rows (idempotent).
   const schools = await School.find({}).select("_id plan isActive").lean();
   let configsAdded = 0;
-  let subsAdded = 0;
 
   for (const school of schools) {
     const cfg = await SchoolPaymentConfig.updateOne(
@@ -73,17 +69,10 @@ async function run() {
     );
     if (cfg.upsertedCount) configsAdded++;
 
-    const sub = await SaasSubscription.updateOne(
-      { schoolId: school._id },
-      { $setOnInsert: { schoolId: school._id, plan: school.plan || "FREE", status: "ACTIVE", billingCycle: "MONTHLY", amount: 0, currency: "BDT" } },
-      { upsert: true }
-    );
-    if (sub.upsertedCount) subsAdded++;
   }
 
   console.log(`\nSchools scanned: ${schools.length}`);
   console.log(`Payment-config rows created: ${configsAdded}`);
-  console.log(`SaaS subscription rows created: ${subsAdded}`);
   console.log("\nFees & Dues migration complete.");
 
   await mongoose.disconnect();

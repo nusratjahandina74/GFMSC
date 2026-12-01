@@ -25,5 +25,24 @@ test("requirePermission: 401 without user, 403 wrong role, next() when allowed; 
   assert.equal(run({ role: "student" }, "marks:write").status, 403);
   assert.equal(run({ role: "teacher" }, "marks:write").next, true);
   assert.throws(() => requirePermission("marks:wrtie"), /Unknown permission/);
-  assert.deepEqual(rolesFor("fees:record"), ["superAdmin", "schoolAdmin"]);
+  assert.deepEqual(rolesFor("fees:record"), ["superAdmin"]);
+});
+
+test("centralised finance: schoolAdmin holds NO financial permission, superAdmin holds all", () => {
+  const money = ["fees:configure", "fees:record", "fees:read", "fees:void", "fees:verify", "fees:remind", "feehead:manage", "feestructure:manage",
+    "waiver:manage", "paymentconfig:manage", "invoice:write", "payroll:structure", "payroll:manage", "payroll:read", "accounts:manage", "accounts:report"];
+  for (const p of money) {
+    assert.equal(can("schoolAdmin", p), false, `schoolAdmin must not have ${p}`);
+    assert.equal(can("teacher", p), false, `teacher must not have ${p}`);
+    assert.equal(can("staff", p), false, `staff must not have ${p}`);
+    assert.equal(can("student", p), false, `student must not have ${p}`);
+    assert.equal(can("guardian", p), false, `guardian must not have ${p}`);
+    assert.equal(can("superAdmin", p), true);
+  }
+  assert.equal("saas:manage" in PERMISSIONS, false, "subscription plans are removed");
+  assert.equal(can("teacher", "payslip:read:own"), true);
+  assert.equal(can("staff", "payslip:read:own"), true);
+  assert.equal(can("schoolAdmin", "payslip:read:own"), false);
+  assert.equal(can("student", "fees:student:read"), true);
+  assert.equal(can("guardian", "fees:guardian:read"), true);
 });

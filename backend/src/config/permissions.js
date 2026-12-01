@@ -34,24 +34,32 @@ export const PERMISSIONS = Object.freeze({
   "teacherAssignment:write": ["schoolAdmin"],
   "attendance:write": ["schoolAdmin", "teacher"],
   "routine:write": ["schoolAdmin"],
-  // money
-  "fees:configure": ["schoolAdmin"],
-  "fees:record": ["schoolAdmin"],
-  "invoice:write": ["schoolAdmin"],
+  // money — STRICT CENTRALISED FINANCE: every write/read of fees, invoices, receipts, payroll and the
+  // income/expense books belongs to the platform owner (superAdmin). An empty array = superAdmin only
+  // (superAdmin passes implicitly). schoolAdmin holds NO financial permission at all.
+  "fees:configure": [],
+  "fees:record": [],
+  "invoice:write": [],
   "invoice:read:own": ["student"],
-  "payment:initiate": ["schoolAdmin", "student"],
-  "payment:read": ["schoolAdmin", "student"],
-  // Fees & Dues module (multi-head accounting).
-  "fees:read": ["schoolAdmin"],              // invoices, payments, ledger, dashboard (read)
-  "fees:void": ["schoolAdmin"],              // void / cancel a receipt or an unpaid invoice
-  "fees:verify": ["schoolAdmin"],            // approve / reject manual bKash/Nagad TrxID submissions
-  "fees:remind": ["schoolAdmin"],            // bulk SMS / in-app due reminders
-  "feehead:manage": ["schoolAdmin"],         // dynamic fee heads (categories)
-  "feestructure:manage": ["schoolAdmin"],    // per class/section prices for a head
-  "waiver:manage": ["schoolAdmin"],          // scholarship / waiver (discount) rules
-  "paymentconfig:manage": ["schoolAdmin"],   // per-school gateway credentials + late fine + manual banking
-  "fees:support:read": [],                   // superAdmin only: read-only support view over any school
-  "saas:manage": [],                         // superAdmin only: SaaS plan + platform invoices
+  "payment:initiate": ["student"],
+  "payment:read": ["student"],
+  // Fees & Dues module (multi-head accounting) — superAdmin console, one selected school at a time.
+  "fees:read": [],
+  "fees:void": [],
+  "fees:verify": [],                         // approve / reject manual bKash/Nagad TrxID submissions
+  "fees:remind": [],                         // bulk SMS / in-app due reminders
+  "feehead:manage": [],
+  "feestructure:manage": [],
+  "waiver:manage": [],
+  "paymentconfig:manage": [],                // per-school gateway credentials + late fine + manual banking
+  // HR & Payroll (superAdmin only; the school admin only supplies attendance)
+  "payroll:structure": [],                   // salary structure CRUD
+  "payroll:manage": [],                      // generate / recompute / pay / delete monthly payroll
+  "payroll:read": [],
+  "payslip:read:own": ["teacher", "staff"],  // read-only "My Payslips"
+  // Accounts (superAdmin only)
+  "accounts:manage": [],                     // general income & expense CRUD
+  "accounts:report": [],                     // school-wise financial reports
   // self-service (guardian pays, student reads, class teacher sees a status only)
   "fees:guardian:read": ["guardian"],
   "fees:guardian:pay": ["guardian"],

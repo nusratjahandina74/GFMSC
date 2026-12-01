@@ -17,7 +17,7 @@ export const getDuesSummary = async (req, res) => {
       return res.status(400).json({ message: "className is required" });
     }
 
-    const targetSchoolId = req.user.role === "superAdmin" ? qSchoolId || req.user.schoolId : req.user.schoolId;
+    const targetSchoolId = req.user.role === "superAdmin" ? qSchoolId || (req.tenantId || req.user.schoolId) : (req.tenantId || req.user.schoolId);
     if (!targetSchoolId) {
       return res.status(400).json({ message: "schoolId is required" });
     }
@@ -96,13 +96,13 @@ export const createInvoice = async (req, res) => {
     }
 
     // Validate student exists
-    const student = await Student.findOne({ _id: studentId, schoolId: req.user.schoolId });
+    const student = await Student.findOne({ _id: studentId, schoolId: (req.tenantId || req.user.schoolId) });
     if (!student) {
       return res.status(404).json({ message: "Student not found" });
     }
 
     const invoice = await Invoice.create({
-      schoolId: req.user.schoolId,
+      schoolId: (req.tenantId || req.user.schoolId),
       studentId,
       amount,
       dueDate: new Date(dueDate),
@@ -139,7 +139,7 @@ export const bulkGenerateInvoices = async (req, res) => {
 
     // Find students
     const filter = {
-      schoolId: req.user.schoolId,
+      schoolId: (req.tenantId || req.user.schoolId),
       className,
     };
     if (section) {
@@ -155,7 +155,7 @@ export const bulkGenerateInvoices = async (req, res) => {
 
     // Get fee structure
     const feeStructure = await FeeStructure.findOne({
-      schoolId: req.user.schoolId,
+      schoolId: (req.tenantId || req.user.schoolId),
       className,
     }).session(session);
 
@@ -163,7 +163,7 @@ export const bulkGenerateInvoices = async (req, res) => {
 
     // Prepare invoices
     const invoices = students.map((student) => ({
-      schoolId: req.user.schoolId,
+      schoolId: (req.tenantId || req.user.schoolId),
       studentId: student._id,
       amount,
       dueDate: new Date(dueDate),
@@ -199,7 +199,7 @@ export const getInvoices = async (req, res) => {
     const limitNum = Math.min(100, Math.max(1, parseInt(limit)));
     const skip = (pageNum - 1) * limitNum;
 
-    const filter = { schoolId: req.user.schoolId };
+    const filter = { schoolId: (req.tenantId || req.user.schoolId) };
     if (studentId) filter.studentId = studentId;
     if (status) filter.status = status;
     if (month) filter.month = month;
@@ -240,7 +240,7 @@ export const getStudentInvoices = async (req, res) => {
     }
 
     const invoices = await Invoice.find({
-      schoolId: req.user.schoolId,
+      schoolId: (req.tenantId || req.user.schoolId),
       studentId,
     })
       .sort({ createdAt: -1 })
@@ -267,7 +267,7 @@ export const updateInvoiceStatus = async (req, res) => {
 
     // C06: the invoice is looked up WITH the caller's school — another school's invoice is simply "not found".
     const filter = { _id: invoiceId };
-    if (req.user.role !== "superAdmin") filter.schoolId = req.user.schoolId;
+    if (req.user.role !== "superAdmin") filter.schoolId = (req.tenantId || req.user.schoolId);
 
     const result = await withTxn(async (session) => {
       const o = session ? { session } : {};

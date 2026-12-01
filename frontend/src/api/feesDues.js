@@ -8,9 +8,9 @@ import api from "./client";
 // the backend is the single source of truth for invoices, receipts, waivers
 // and late fines.
 //
-// Tenant scoping is server-side: a School Admin is always pinned to her own
-// school and any schoolId she passes is ignored; only a Super Admin may pass
-// ?schoolId= (required for the read-only support view).
+// Centralised finance: every management call is Super Admin only and runs on the
+// school picked in <SchoolSelector/> (client.js stamps ?schoolId= / body.schoolId).
+// Guardian / student / class-teacher calls stay pinned to their own school.
 // ---------------------------------------------------------------------------
 
 const P = "/fees-dues";
@@ -63,21 +63,8 @@ export const getDashboard = (params) => api.get(`${P}/dashboard`, { params });
 export const getLedger = (studentIdentifier, params) => api.get(`${P}/ledger/${studentIdentifier}`, { params });
 export const sendReminders = (data) => api.post(`${P}/reminders`, data);
 
-// ---- Immutable fee audit trail (School Admin, own school only) ----
+// ---- Immutable fee audit trail (Super Admin, selected school) ----
 export const listAuditLogs = (params) => api.get(`${P}/audit-logs`, { params });
-
-// ---- Super Admin — read-only support view over any school (?schoolId= required) ----
-export const listSupportInvoices = (params) => api.get(`${P}/support/invoices`, { params });
-export const listSupportPayments = (params) => api.get(`${P}/support/payments`, { params });
-export const listSupportAuditLogs = (params) => api.get(`${P}/support/audit-logs`, { params });
-export const getSupportLedger = (studentIdentifier, params) => api.get(`${P}/support/ledger/${studentIdentifier}`, { params });
-
-// ---- Super Admin — SaaS subscriptions + platform billing ----
-export const listSaasSubscriptions = (params) => api.get(`${P}/saas/subscriptions`, { params });
-export const getSaasSubscription = (schoolId) => api.get(`${P}/saas/subscriptions/${schoolId}`);
-export const upsertSaasSubscription = (schoolId, data) => api.put(`${P}/saas/subscriptions/${schoolId}`, data);
-export const createSaasInvoice = (schoolId, data) => api.post(`${P}/saas/subscriptions/${schoolId}/invoices`, data);
-export const updateSaasInvoice = (schoolId, invoiceId, data) => api.patch(`${P}/saas/subscriptions/${schoolId}/invoices/${invoiceId}`, data);
 
 // ---- Guardian — own children only (server enforces the guardian→child link) ----
 export const getGuardianChildren = (params) => api.get(`${P}/guardian/children`, { params });
@@ -88,6 +75,7 @@ export const guardianPayOnline = (data) => api.post(`${P}/guardian/pay/online`, 
 
 // ---- Student — strictly read-only fee status ----
 export const getStudentFeeStatus = (params) => api.get(`${P}/student/status`, { params });
+export const getStudentReceipts = (params) => api.get(`${P}/student/receipts`, { params });
 
 // ---- Teacher — Class Teacher only: PAID / DUE status (no monetary amounts) ----
 export const getTeacherClassStatus = (params) => api.get(`${P}/teacher/class-status`, { params });

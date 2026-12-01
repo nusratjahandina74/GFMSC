@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import {
   getBooks, addBook, updateBook, deleteBook, bulkImportBooks,
-  getIssues, issueBook, returnBook, markBookLost, markFinePaid, addFineToFees, remindIssue, remindAllOverdue, lookupBorrower,
+  getIssues, issueBook, returnBook, markBookLost, markFinePaid, remindIssue, remindAllOverdue, lookupBorrower,
   getRequests, approveRequest, rejectRequest,
   getLibrarySettings, saveLibrarySettings,
 } from "../../api/library";
@@ -272,7 +272,7 @@ export default function LibraryPage() {
       const res = await returnBook(returning._id, { waiveFine: waive });
       setMsg(
         res.fineAmount > 0
-          ? `✅ Returned — late fine: ৳${res.fineAmount} (${res.lateDays} day(s) late). ${res.feeInvoice ? `Added to Fees & Dues (${res.feeInvoice.invoiceNo}).` : "Collect it from the Overdue & Fines tab."}`
+          ? `✅ Returned — late fine: ৳${res.fineAmount} (${res.lateDays} day(s) late). ${res.feeInvoice ? `Added to Fees & Dues (${res.feeInvoice.invoiceNo}).` : "Collect it from the Overdue & Fines tab (the super admin can add student fines to Fees & Dues)."}`
           : "✅ Returned, no fine"
       );
       setReturning(null);
@@ -303,16 +303,6 @@ export default function LibraryPage() {
     try {
       await markFinePaid(id);
       setMsg("✅ Fine marked as paid");
-      await loadAll(search);
-    } catch (err) {
-      setMsg(errMsg(err));
-    }
-  };
-
-  const handleAddToFees = async (id) => {
-    try {
-      const res = await addFineToFees(id);
-      setMsg(`✅ ${res.message}`);
       await loadAll(search);
     } catch (err) {
       setMsg(errMsg(err));
@@ -372,7 +362,6 @@ export default function LibraryPage() {
         teacherLoanDays: Number(settings.teacherLoanDays),
         finePerDay: Number(settings.finePerDay),
         teacherFineApplies: !!settings.teacherFineApplies,
-        autoAddFineToFees: !!settings.autoAddFineToFees,
       });
       setSettings(res.settings);
       setMsg("✅ Library settings saved");
@@ -794,11 +783,6 @@ export default function LibraryPage() {
                           <Badge variant="secondary">In Fees &amp; Dues · {i.feeInvoice.invoiceNo}</Badge>
                         ) : (
                           <>
-                            {i.borrowerType === "student" && (
-                              <Button size="sm" variant="outline" className="gap-1 mr-1" onClick={() => handleAddToFees(i._id)}>
-                                <Plus className="h-3.5 w-3.5" /> Add to Fees &amp; Dues
-                              </Button>
-                            )}
                             <Button size="sm" className="gap-1" onClick={() => handleFinePaid(i._id)}>
                               <BadgeCheck className="h-3.5 w-3.5" /> Mark paid
                             </Button>
@@ -926,10 +910,6 @@ export default function LibraryPage() {
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={!!settings.teacherFineApplies} onChange={(e) => setSettings({ ...settings, teacherFineApplies: e.target.checked })} />
                 Also charge late fine to teachers
-              </label>
-              <label className="flex items-center gap-2 text-sm">
-                <input type="checkbox" checked={!!settings.autoAddFineToFees} onChange={(e) => setSettings({ ...settings, autoAddFineToFees: e.target.checked })} />
-                Automatically add students' library fines to Fees &amp; Dues
               </label>
               <p className="text-xs text-muted-foreground">New rules apply to books issued from now on; already-issued books keep their old rate.</p>
               <Button type="submit">Save settings</Button>

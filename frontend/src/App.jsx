@@ -61,8 +61,11 @@ import GuardianAdmissions from "./pages/guardian/Admissions";
 import TeacherAdmissionMarks from "./pages/teacher/AdmissionMarks";
 import AdmissionAnalytics from "./pages/admin/AdmissionAnalytics";
 import SuperAdminPanel from "./pages/admin/SuperAdminPanel";
-import SubscriptionPlans from "./pages/admin/SubscriptionPlans";
-import GlobalBilling from "./pages/admin/GlobalBilling";
+import SalaryStructure from "./pages/admin/hr/SalaryStructure";
+import MonthlyPayroll from "./pages/admin/hr/MonthlyPayroll";
+import IncomeExpense from "./pages/admin/accounts/IncomeExpense";
+import FinancialReports from "./pages/admin/accounts/FinancialReports";
+import MyPayslips from "./pages/MyPayslips";
 import AuditLogs from "./pages/admin/AuditLogs";
 import { getRole, isLoggedIn, getUser } from "./api/auth";
 import { ThemeProvider } from "./contexts/ThemeContext";
@@ -370,7 +373,7 @@ export default function App() {
             <Route
               path="fees-dues"
               element={
-                <RequireRole allowedRoles={["schoolAdmin"]}>
+                <RequireRole allowedRoles={["superAdmin"]}>
                   <AdminFeesDues />
                 </RequireRole>
               }
@@ -447,19 +450,36 @@ export default function App() {
                 </RequireRole>
               }
             />
+            {/* HR & Payroll + Accounts (centralised finance — superAdmin only) */}
             <Route
-              path="subscription-plans"
+              path="hr/salary-structure"
               element={
                 <RequireRole allowedRoles={["superAdmin"]}>
-                  <SubscriptionPlans />
+                  <SalaryStructure />
                 </RequireRole>
               }
             />
             <Route
-              path="global-billing"
+              path="hr/payroll"
               element={
                 <RequireRole allowedRoles={["superAdmin"]}>
-                  <GlobalBilling />
+                  <MonthlyPayroll />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="accounts/income-expense"
+              element={
+                <RequireRole allowedRoles={["superAdmin"]}>
+                  <IncomeExpense />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="accounts/reports"
+              element={
+                <RequireRole allowedRoles={["superAdmin"]}>
+                  <FinancialReports />
                 </RequireRole>
               }
             />
@@ -746,6 +766,14 @@ export default function App() {
               element={
                 <RequireRole allowedRoles={["student"]}>
                   <Payments />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="my-payslips"
+              element={
+                <RequireRole allowedRoles={["teacher", "staff"]}>
+                  <MyPayslips />
                 </RequireRole>
               }
             />

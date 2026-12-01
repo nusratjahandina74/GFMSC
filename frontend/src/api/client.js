@@ -1,6 +1,7 @@
 import axios from "axios";
 import { API_BASE_URL as SHARED_API_BASE_URL } from "./baseUrl.js";
 import { getAccessToken, clearAccessToken, refreshAccessToken } from "./tokenStore.js";
+import { FINANCE_URL, getFinanceSchool } from "./schoolScope.js";
 
 // Single source of truth for the API base URL. Reads VITE_API_BASE_URL from
 // the environment (.env for local dev, .env.production for the Vercel
@@ -44,6 +45,17 @@ api.interceptors.request.use(
       try { token = await refreshAccessToken(doRefresh); } catch { /* the 401 handler below ends the session */ }
     }
     if (token) config.headers.Authorization = `Bearer ${token}`;
+
+    // Centralised finance: stamp the school the superAdmin selected onto finance calls (query + JSON body).
+    // The server validates it and pins the request to that ONE school; other roles' values are ignored.
+    const scoped = getFinanceSchool();
+    if (scoped && FINANCE_URL.test(String(config.url || ""))) {
+      config.params = { schoolId: scoped, ...(config.params || {}) };
+      const d = config.data;
+      if (d && typeof d === "object" && !(typeof FormData !== "undefined" && d instanceof FormData) && !Array.isArray(d) && d.schoolId === undefined) {
+        config.data = { schoolId: scoped, ...d };
+      }
+    }
     return config;
   },
   (error) => Promise.reject(error)

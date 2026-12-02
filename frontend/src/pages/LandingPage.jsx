@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { motion, AnimatePresence } from "framer-motion";
 import "../styles/landing.css";
 import { API_BASE_URL } from "../api/baseUrl.js";
 import SchoolLoader from "../components/SchoolLoader.jsx";
@@ -9,13 +10,72 @@ import SchoolLoader from "../components/SchoolLoader.jsx";
 const API_BASE = API_BASE_URL;
 
 const SLUG = "gfmsc";
-
-// Last good copy of the landing page. On a repeat visit the page paints instantly from this while
-// fresh data loads in the background; it also keeps the page usable if the server is slow/asleep.
 const CACHE_KEY = "gfmsc_landing_cache_v1";
 
-// Shown only when the server cannot be reached (or has no page saved yet), so visitors never get
-// stuck on a "Loading..." screen. Real data from the database always replaces it.
+// Professional School Management System Animation Presets
+export const EASE_ACADEMIC = [0.22, 1, 0.36, 1];
+
+export const fadeUpVariant = {
+  hidden: { opacity: 0, y: 28 },
+  visible: (delay = 0) => ({
+    opacity: 1,
+    y: 0,
+    transition: {
+      duration: 0.65,
+      delay,
+      ease: EASE_ACADEMIC,
+    },
+  }),
+};
+
+export const fadeInVariant = {
+  hidden: { opacity: 0 },
+  visible: (delay = 0) => ({
+    opacity: 1,
+    transition: {
+      duration: 0.6,
+      delay,
+      ease: "easeOut",
+    },
+  }),
+};
+
+export const scaleUpVariant = {
+  hidden: { opacity: 0, scale: 0.94 },
+  visible: (delay = 0) => ({
+    opacity: 1,
+    scale: 1,
+    transition: {
+      duration: 0.6,
+      delay,
+      ease: EASE_ACADEMIC,
+    },
+  }),
+};
+
+export const staggerContainer = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: {
+      staggerChildren: 0.1,
+      delayChildren: 0.05,
+    },
+  },
+};
+
+export const staggerItem = {
+  hidden: { opacity: 0, y: 22 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: {
+      duration: 0.55,
+      ease: EASE_ACADEMIC,
+    },
+  },
+};
+
 const DEFAULT_PAGE = {
   school: { name: "GFMSC" },
   ticker: [],
@@ -33,9 +93,6 @@ const DEFAULT_PAGE = {
   faqs: [],
 };
 
-// Counts up from 0 to the number inside `value` (e.g. "4,000+", "04", "300+") the first time it scrolls into view.
-// Keeps the prefix/suffix, the thousands comma and leading zeros. Shows the final value right away if the
-// text has no number, or if the visitor prefers reduced motion.
 function CountUp({ value, duration = 2000 }) {
   const text = String(value ?? "");
   const m = text.match(/^(\D*)(\d[\d,]*)(.*)$/);
@@ -121,6 +178,7 @@ function readCachedPage() {
   }
 }
 
+
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function fetchWithTimeout(url, ms) {
@@ -150,9 +208,6 @@ function splitDate(value) {
 
 const isExternal = (url) => /^(https?:|mailto:|tel:)/i.test(url || "");
 
-// Paths that are really sections of this page, not separate routes (the router has no /about, /contact ...
-// so they would just bounce to the top of the home page). They are turned into "#section" links so
-// both "/contact" and "#contact" scroll to the Contact section. /blog and /notices are real pages and stay as they are.
 const SECTION_ALIASES = {
   "/about": "about",
   "/features": "features",
@@ -168,8 +223,6 @@ const resolveLink = (url) => {
   return SECTION_ALIASES[key] ? `#${SECTION_ALIASES[key]}` : t;
 };
 
-// One link component for everything editable from the dashboard:
-// external url -> <a>, "#section" -> smooth scroll, "/path" -> router Link, empty -> plain text.
 function SmartLink({ to: rawTo, className, children }) {
   const to = resolveLink(rawTo);
   if (!to) return <span className={className}>{children}</span>;
@@ -201,7 +254,6 @@ function SmartLink({ to: rawTo, className, children }) {
   );
 }
 
-// Page numbers with "..." for long lists: 1 ... 4 5 6 ... 12
 function pageWindow(current, total) {
   if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
   const set = new Set([1, total, current - 1, current, current + 1]);
@@ -218,21 +270,42 @@ function Pager({ page, pages, onChange }) {
   if (pages <= 1) return null;
   return (
     <div className="pgBar">
-      <button type="button" className="pgBtn" disabled={page <= 1} onClick={() => onChange(page - 1)}>
+      <motion.button
+        whileHover={{ scale: 1.04 }}
+        whileTap={{ scale: 0.96 }}
+        type="button"
+        className="pgBtn"
+        disabled={page <= 1}
+        onClick={() => onChange(page - 1)}
+      >
         ‹ Prev
-      </button>
+      </motion.button>
       {pageWindow(page, pages).map((n) =>
         typeof n === "string" ? (
           <span key={n} className="pgGap">…</span>
         ) : (
-          <button key={n} type="button" className={"pgBtn" + (n === page ? " active" : "")} onClick={() => onChange(n)}>
+          <motion.button
+            whileHover={{ scale: 1.06 }}
+            whileTap={{ scale: 0.95 }}
+            key={n}
+            type="button"
+            className={"pgBtn" + (n === page ? " active" : "")}
+            onClick={() => onChange(n)}
+          >
             {n}
-          </button>
+          </motion.button>
         )
       )}
-      <button type="button" className="pgBtn" disabled={page >= pages} onClick={() => onChange(page + 1)}>
+      <motion.button
+        whileHover={{ scale: 1.04 }}
+        whileTap={{ scale: 0.96 }}
+        type="button"
+        className="pgBtn"
+        disabled={page >= pages}
+        onClick={() => onChange(page + 1)}
+      >
         Next ›
-      </button>
+      </motion.button>
     </div>
   );
 }
@@ -327,15 +400,7 @@ export default function LandingPage() {
   const [pageError, setPageError] = useState("");
   const [slowLoad, setSlowLoad] = useState(false);
 
-  /*
-   * Load landing page from MongoDB
-   *
-   * Backend:
-   * GET /api/landing-pages/:slug
-   *
-   * Final URL:
-   * http://localhost:5000/api/landing-pages/gfmsc
-   */
+
   useEffect(() => {
     let mounted = true;
 
@@ -398,13 +463,7 @@ export default function LandingPage() {
     };
   }, []);
 
-  /*
-   * Slider + gallery images uploaded from the admin dashboard
-   *
-   * Backend (public, active images only, cover image first):
-   * GET /api/slider?slug=gfmsc
-   * GET /api/gallery?slug=gfmsc
-   */
+
   const [sliderImages, setSliderImages] = useState([]);
   const [galleryImages, setGalleryImages] = useState([]);
 
@@ -451,10 +510,7 @@ export default function LandingPage() {
     };
   }, []);
 
-  /*
-   * Visitor counter: counts one visit per browser session
-   * POST /api/landingpages/:slug/visit  ->  { total, today }
-   */
+  
   const [visits, setVisits] = useState(null);
   const [noticePage, setNoticePage] = useState(1);
   const [galleryPage, setGalleryPage] = useState(1);
@@ -484,9 +540,7 @@ export default function LandingPage() {
     };
   }, []);
 
-  /*
-   * Database data
-   */
+ 
 
   const school = page?.school || {};
 
@@ -557,9 +611,7 @@ export default function LandingPage() {
   const galleryCur = Math.min(galleryPage, galleryPages);
   const pagedGallery = gallery.slice((galleryCur - 1) * GALLERY_PER_PAGE, galleryCur * GALLERY_PER_PAGE);
 
-  /*
-   * Keep slide index valid
-   */
+ 
   useEffect(() => {
     if (slides.length === 0) {
       setSlide(0);
@@ -571,9 +623,7 @@ export default function LandingPage() {
     );
   }, [slides.length]);
 
-  /*
-   * Auto slider
-   */
+ 
   useEffect(() => {
     if (slides.length <= 1) return;
 
@@ -587,9 +637,7 @@ export default function LandingPage() {
     return () => clearInterval(timer);
   }, [slides.length]);
 
-  /*
-   * Smooth scroll
-   */
+  
   const scrollTo = (id) => {
     const element = document.getElementById(id);
 
@@ -601,9 +649,6 @@ export default function LandingPage() {
     }
   };
 
-  /*
-   * Hero button
-   */
   const onHeroButtonClick = () => {
     const link = resolveLink(hero.buttonLink) || "/login";
 
@@ -624,13 +669,6 @@ export default function LandingPage() {
     nav(link);
   };
 
-  /*
-   * Hero second button ("Explore Our Branches")
-   * - no link set  -> smooth scroll to the Branches section of this page
-   * - "#section"   -> smooth scroll to that section
-   * - http(s)://   -> new tab
-   * - "/route"     -> in-app navigation
-   */
   const onExploreClick = () => {
     const link = resolveLink(hero.exploreLink);
 
@@ -652,12 +690,7 @@ export default function LandingPage() {
     nav(link);
   };
 
-  /*
-   * Contact form
-   *
-   * Uses existing:
-   * POST /api/contact
-   */
+
   const onDemoSubmit = async (e) => {
     e.preventDefault();
 
@@ -737,16 +770,10 @@ export default function LandingPage() {
     }
   };
 
-  /*
-   * Loading state
-   */
   if (pageLoading) {
     return <SchoolLoader slow={slowLoad} />;
   }
 
-  /*
-   * Error state
-   */
   if (!page) {
     return (
       <div>
@@ -831,38 +858,51 @@ export default function LandingPage() {
     );
   }
 
-  return (
+   return (
     <div>
-      {pageError && (
-        <div
-          role="status"
-          style={{
-            padding: "8px 16px",
-            textAlign: "center",
-            fontSize: 13,
-            background: "#fff7ed",
-            color: "#9a3412",
-            borderBottom: "1px solid #fed7aa",
-          }}
-        >
-          {pageError}{" "}
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-            style={{ textDecoration: "underline", background: "none", border: 0, color: "inherit", cursor: "pointer" }}
+      <AnimatePresence>
+        {pageError && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            role="status"
+            style={{
+              padding: "8px 16px",
+              textAlign: "center",
+              fontSize: 13,
+              background: "#fff7ed",
+              color: "#9a3412",
+              borderBottom: "1px solid #fed7aa",
+            }}
           >
-            Retry
-          </button>
-        </div>
-      )}
+            {pageError}{" "}
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              style={{ textDecoration: "underline", background: "none", border: 0, color: "inherit", cursor: "pointer" }}
+            >
+              Retry
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* =========================
           TOPBAR
       ========================== */}
 
-      <header className="topbar">
+      <motion.header
+        initial={{ y: -24, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        transition={{ duration: 0.55, ease: EASE_ACADEMIC }}
+        className="topbar"
+      >
         <div className="container">
           <div className="navRow">
-            <div
+            <motion.div
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
               className="brand"
               style={{
                 cursor: "pointer",
@@ -886,77 +926,91 @@ export default function LandingPage() {
                     "GFMSC"}
                 </div>
               </div>
-            </div>
+            </motion.div>
 
             <nav className="navLinks">
-              <button
+              <motion.button
+                whileHover={{ y: -1.5 }}
+                whileTap={{ scale: 0.97 }}
                 className="navLink"
                 onClick={() =>
                   scrollTo("about")
                 }
               >
                 About
-              </button>
+              </motion.button>
 
-              <button
+              <motion.button
+                whileHover={{ y: -1.5 }}
+                whileTap={{ scale: 0.97 }}
                 className="navLink"
                 onClick={() =>
                   scrollTo("features")
                 }
               >
                 Features
-              </button>
+              </motion.button>
 
-              <button
+              <motion.button
+                whileHover={{ y: -1.5 }}
+                whileTap={{ scale: 0.97 }}
                 className="navLink"
                 onClick={() =>
                   scrollTo("notice")
                 }
               >
                 Notice
-              </button>
+              </motion.button>
 
               {branches.length > 0 && (
-                <button
+                <motion.button
+                  whileHover={{ y: -1.5 }}
+                  whileTap={{ scale: 0.97 }}
                   className="navLink"
                   onClick={() =>
                     scrollTo("branches")
                   }
                 >
                   Branches
-                </button>
+                </motion.button>
               )}
 
               {blogs.length > 0 && (
-                <button
+                <motion.button
+                  whileHover={{ y: -1.5 }}
+                  whileTap={{ scale: 0.97 }}
                   className="navLink"
                   onClick={() =>
                     scrollTo("blog")
                   }
                 >
                   Blog
-                </button>
+                </motion.button>
               )}
 
               {faqs.length > 0 && (
-                <button
+                <motion.button
+                  whileHover={{ y: -1.5 }}
+                  whileTap={{ scale: 0.97 }}
                   className="navLink"
                   onClick={() =>
                     scrollTo("faq")
                   }
                 >
                   FAQ
-                </button>
+                </motion.button>
               )}
 
-              <button
+              <motion.button
+                whileHover={{ y: -1.5 }}
+                whileTap={{ scale: 0.97 }}
                 className="navLink"
                 onClick={() =>
                   scrollTo("contact")
                 }
               >
                 Contact
-              </button>
+              </motion.button>
             </nav>
 
             <div
@@ -966,7 +1020,9 @@ export default function LandingPage() {
                 alignItems: "center",
               }}
             >
-              <button
+              <motion.button
+                whileHover={{ scale: 1.07, rotate: 12 }}
+                whileTap={{ scale: 0.92 }}
                 className="btn"
                 title="Toggle theme"
                 onClick={() =>
@@ -978,16 +1034,18 @@ export default function LandingPage() {
                 ) : (
                   <MoonIcon />
                 )}
-              </button>
+              </motion.button>
 
-              <button
+              <motion.button
+                whileHover={{ scale: 1.04, y: -1 }}
+                whileTap={{ scale: 0.96 }}
                 className="btn btnPrimary"
                 onClick={() =>
                   nav("/login")
                 }
               >
                 Login
-              </button>
+              </motion.button>
             </div>
           </div>
         </div>
@@ -1015,44 +1073,53 @@ export default function LandingPage() {
             </div>
           </div>
         )}
-      </header>
+      </motion.header>
+
 
       {/* =========================
           HERO
       ========================== */}
 
-      <section className="hero">
+          <section className="hero">
         <div className="container">
           <div className="heroGrid">
-            <div>
-              <h1 className="hTitle">
+            <motion.div
+              variants={staggerContainer}
+              initial="hidden"
+              animate="visible"
+            >
+              <motion.h1 variants={staggerItem} className="hTitle">
                 {hero.title ||
                   school.name ||
                   "Welcome"}
-              </h1>
+              </motion.h1>
 
               {hero.subtitle && (
-                <p className="hText">
+                <motion.p variants={staggerItem} className="hText">
                   {hero.subtitle}
-                </p>
+                </motion.p>
               )}
 
               {hero.description && (
-                <p className="hText">
+                <motion.p variants={staggerItem} className="hText">
                   {hero.description}
-                </p>
+                </motion.p>
               )}
 
-              <div className="hActions">
-                <button
+              <motion.div variants={staggerItem} className="hActions">
+                <motion.button
+                  whileHover={{ scale: 1.03, y: -2 }}
+                  whileTap={{ scale: 0.97 }}
                   className="btn btnPrimary"
                   onClick={onHeroButtonClick}
                 >
                   {hero.buttonText || "Dashboard Login"}
-                </button>
+                </motion.button>
 
                 {(branches.length > 0 || (hero.exploreLink || "").trim()) && (
-                  <button
+                  <motion.button
+                    whileHover={{ scale: 1.03, y: -2 }}
+                    whileTap={{ scale: 0.97 }}
                     type="button"
                     className="btn"
                     onClick={onExploreClick}
@@ -1061,59 +1128,87 @@ export default function LandingPage() {
                       (branches.length > 0
                         ? `Explore Our ${branches.length} Branches`
                         : "Explore Our Branches")}
-                  </button>
+                  </motion.button>
                 )}
-              </div>
+              </motion.div>
 
-              <div className="miniBadges">
+              <motion.div variants={staggerItem} className="miniBadges">
                 {heroBadges.map((text, index) => (
-                  <span key={`${text}-${index}`}>
+                  <motion.span
+                    key={`${text}-${index}`}
+                    whileHover={{ y: -2 }}
+                    transition={{ duration: 0.2 }}
+                  >
                     ✅ {text}
-                  </span>
+                  </motion.span>
                 ))}
-              </div>
-            </div>
+              </motion.div>
+            </motion.div>
 
             {/* Slider */}
 
-            <div className="card slider">
+            <motion.div
+              variants={scaleUpVariant}
+              initial="hidden"
+              animate="visible"
+              custom={0.15}
+              className="card slider"
+            >
               {slides.length > 0 ? (
                 <>
-                  <div className="slideWrap">
-                    <img
-                    className="slideImg"
-                    src={slides[slide]?.url}
-                    alt={
-                      slides[slide]?.alt ||
-                      `${school.name || "School"} slide`
-                    }
-                    onError={(e) => {
-                      e.currentTarget.style.display =
-                        "none";
-                    }}
-                  />
+                  <div className="slideWrap" style={{ overflow: "hidden" }}>
+                    <AnimatePresence mode="wait">
+                      <motion.img
+                        key={slides[slide]?.url || slide}
+                        initial={{ opacity: 0.35, scale: 1.06 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0.35 }}
+                        transition={{ duration: 0.75, ease: EASE_ACADEMIC }}
+                        className="slideImg"
+                        src={slides[slide]?.url}
+                        alt={
+                          slides[slide]?.alt ||
+                          `${school.name || "School"} slide`
+                        }
+                        onError={(e) => {
+                          e.currentTarget.style.display =
+                            "none";
+                        }}
+                      />
+                    </AnimatePresence>
                   </div>
 
                   {slides.some((x) => x.title || x.description) && (
-                    <div className="slideCaption">
-                      {slides[slide]?.title && (
-                        <div className="slideCapTitle">
-                          {slides[slide].title}
-                        </div>
-                      )}
-                      {slides[slide]?.description && (
-                        <div className="slideCapText">
-                          {slides[slide].description}
-                        </div>
-                      )}
-                    </div>
+                    <AnimatePresence mode="wait">
+                      <motion.div
+                        key={`cap-${slide}`}
+                        initial={{ opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -6 }}
+                        transition={{ duration: 0.4, ease: EASE_ACADEMIC }}
+                        className="slideCaption"
+                      >
+                        {slides[slide]?.title && (
+                          <div className="slideCapTitle">
+                            {slides[slide].title}
+                          </div>
+                        )}
+                        {slides[slide]?.description && (
+                          <div className="slideCapText">
+                            {slides[slide].description}
+                          </div>
+                        )}
+                      </motion.div>
+                    </AnimatePresence>
                   )}
 
                   {slides.length > 1 && (
                     <div className="slideDots">
                       {slides.map(
                         (_, index) => (
-                          <button
+                          <motion.button
+                            whileHover={{ scale: 1.25 }}
+                            whileTap={{ scale: 0.9 }}
                             key={index}
                             className={
                               "dotBtn " +
@@ -1152,19 +1247,24 @@ export default function LandingPage() {
                   </p>
                 </div>
               )}
-            </div>
+            </motion.div>
           </div>
 
-          {toast && (
-            <div
-              className="box"
-              style={{
-                marginTop: 12,
-              }}
-            >
-              <b>{toast}</b>
-            </div>
-          )}
+          <AnimatePresence>
+            {toast && (
+              <motion.div
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -12 }}
+                className="box"
+                style={{
+                  marginTop: 12,
+                }}
+              >
+                <b>{toast}</b>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       </section>
 
@@ -1178,9 +1278,17 @@ export default function LandingPage() {
           aria-label="Key impact statistics"
         >
           <div className="container">
-            <div className="statsGrid">
+            <motion.div
+              variants={staggerContainer}
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true, amount: 0.25 }}
+              className="statsGrid"
+            >
               {statItems.map((item, index) => (
-                <div
+                <motion.div
+                  variants={staggerItem}
+                  whileHover={{ y: -4, transition: { duration: 0.25 } }}
                   className="statCard"
                   key={`${item.label}-${index}`}
                 >
@@ -1192,9 +1300,9 @@ export default function LandingPage() {
                       {item.label}
                     </div>
                   )}
-                </div>
+                </motion.div>
               ))}
-            </div>
+            </motion.div>
           </div>
         </section>
       )}
@@ -1202,29 +1310,42 @@ export default function LandingPage() {
       {/* =========================
           ABOUT
       ========================== */}
-
       <section
         id="about"
         className="section"
       >
         <div className="container">
-          <h2 className="sectionTitle">
-            {about.title || "About"}
-          </h2>
+          <motion.div
+            variants={fadeUpVariant}
+            initial="hidden"
+            whileInView="visible"
+            viewport={{ once: true, amount: 0.25 }}
+          >
+            <h2 className="sectionTitle">
+              {about.title || "About"}
+            </h2>
 
-          <p className="sectionSub aboutText">
-            {about.description || ""}
-          </p>
+            <p className="sectionSub aboutText">
+              {about.description || ""}
+            </p>
+          </motion.div>
 
           {about.image && (
-            <div
+            <motion.div
+              variants={scaleUpVariant}
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true, amount: 0.2 }}
               className="card"
               style={{
                 padding: 12,
                 marginBottom: 20,
+                overflow: "hidden",
               }}
             >
-              <img
+              <motion.img
+                whileHover={{ scale: 1.02 }}
+                transition={{ duration: 0.5, ease: EASE_ACADEMIC }}
                 src={about.image}
                 alt={
                   about.title ||
@@ -1243,20 +1364,34 @@ export default function LandingPage() {
                     "none";
                 }}
               />
-            </div>
+            </motion.div>
           )}
 
-          <div className="grid3">
-            <div className="box">
+          <motion.div
+            variants={staggerContainer}
+            initial="hidden"
+            whileInView="visible"
+            viewport={{ once: true, amount: 0.2 }}
+            className="grid3"
+          >
+            <motion.div
+              variants={staggerItem}
+              whileHover={{ y: -5, transition: { duration: 0.25 } }}
+              className="box"
+            >
               <h4>Mission</h4>
 
               <p>
                 {about.mission ||
                   "Our mission is to provide quality education and support."}
               </p>
-            </div>
+            </motion.div>
 
-            <div className="box">
+            <motion.div
+              variants={staggerItem}
+              whileHover={{ y: -5, transition: { duration: 0.25 } }}
+              className="box"
+            >
               <h4>
                 Why it matters
               </h4>
@@ -1265,9 +1400,13 @@ export default function LandingPage() {
                 {about.whyItMatters ||
                   "Education and proper support help students build a brighter future."}
               </p>
-            </div>
+            </motion.div>
 
-            <div className="box">
+            <motion.div
+              variants={staggerItem}
+              whileHover={{ y: -5, transition: { duration: 0.25 } }}
+              className="box"
+            >
               <h4>
                 {about.growthTitle || "Ready for growth"}
               </h4>
@@ -1278,8 +1417,8 @@ export default function LandingPage() {
                     ? `${school.name} is committed to continuous growth and better opportunities for students.`
                     : "We are committed to continuous growth and better opportunities for students.")}
               </p>
-            </div>
-          </div>
+            </motion.div>
+          </motion.div>
         </div>
       </section>
 
@@ -1291,15 +1430,31 @@ export default function LandingPage() {
         <section id="leadership" className="section">
           <div className="container">
             <div className="leadGrid">
-              <div>
+              <motion.div
+                variants={fadeUpVariant}
+                initial="hidden"
+                whileInView="visible"
+                viewport={{ once: true, amount: 0.25 }}
+              >
                 {leadership.title && <h2 className="leadTitle">{leadership.title}</h2>}
                 {leadership.description && <p className="leadText">{leadership.description}</p>}
-              </div>
+              </motion.div>
 
               {members.length > 0 && (
-                <div className="leadPeople">
+                <motion.div
+                  variants={staggerContainer}
+                  initial="hidden"
+                  whileInView="visible"
+                  viewport={{ once: true, amount: 0.2 }}
+                  className="leadPeople"
+                >
                   {members.map((m, index) => (
-                    <div className="leadPerson" key={`${m.name}-${index}`}>
+                    <motion.div
+                      variants={staggerItem}
+                      whileHover={{ y: -4, transition: { duration: 0.25 } }}
+                      className="leadPerson"
+                      key={`${m.name}-${index}`}
+                    >
                       {m.photo ? (
                         <img
                           className="leadPhoto"
@@ -1314,64 +1469,94 @@ export default function LandingPage() {
                       )}
                       <div className="leadName">{m.name}</div>
                       {m.designation && <div className="leadRole">{m.designation}</div>}
-                    </div>
+                    </motion.div>
                   ))}
-                </div>
+                </motion.div>
               )}
             </div>
 
             {members.some((m) => m.message) && (
-              <div className="leadMsgs">
+              <motion.div
+                variants={staggerContainer}
+                initial="hidden"
+                whileInView="visible"
+                viewport={{ once: true, amount: 0.15 }}
+                className="leadMsgs"
+              >
                 {members
                   .filter((m) => m.message)
                   .map((m, index) => (
-                    <div className="leadMsg" key={`${m.name}-msg-${index}`}>
+                    <motion.div
+                      variants={staggerItem}
+                      whileHover={{ y: -3, transition: { duration: 0.25 } }}
+                      className="leadMsg"
+                      key={`${m.name}-msg-${index}`}
+                    >
                       <h3>{m.name}</h3>
                       {m.designation && <div className="leadMsgRole">{m.designation}</div>}
                       <p>{m.message}</p>
-                    </div>
+                    </motion.div>
                   ))}
-              </div>
+              </motion.div>
             )}
           </div>
         </section>
       )}
 
+
       {/* =========================
           FEATURES
       ========================== */}
 
-      <section
+         <section
         id="features"
         className="section"
       >
         <div className="container">
-          <h2 className="sectionTitle">
-            Features
-          </h2>
+          <motion.div
+            variants={fadeUpVariant}
+            initial="hidden"
+            whileInView="visible"
+            viewport={{ once: true, amount: 0.25 }}
+          >
+            <h2 className="sectionTitle">
+              Features
+            </h2>
 
-          <p className="sectionSub">
-            A complete set of tools
-            for Bangladesh schools.
-          </p>
+            <p className="sectionSub">
+              A complete set of tools
+              for Bangladesh schools.
+            </p>
+          </motion.div>
 
           {features.length > 0 ? (
-            <div className="grid4">
+            <motion.div
+              variants={staggerContainer}
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true, amount: 0.15 }}
+              className="grid4"
+            >
               {features.map(
                 (feature, index) => (
-                  <div
+                  <motion.div
+                    variants={staggerItem}
+                    whileHover={{ y: -5, transition: { duration: 0.25 } }}
                     key={`${feature.title}-${index}`}
                     className="box"
                   >
                     {feature.icon && (
-                      <div
+                      <motion.div
+                        whileHover={{ scale: 1.12, rotate: 4 }}
+                        transition={{ duration: 0.2 }}
                         style={{
                           fontSize: 28,
                           marginBottom: 8,
+                          display: "inline-block",
                         }}
                       >
                         {feature.icon}
-                      </div>
+                      </motion.div>
                     )}
 
                     <h4>
@@ -1382,10 +1567,10 @@ export default function LandingPage() {
                       {feature.description ||
                         ""}
                     </p>
-                  </div>
+                  </motion.div>
                 )
               )}
-            </div>
+            </motion.div>
           ) : (
             <div className="box">
               <p className="small">
@@ -1406,48 +1591,80 @@ export default function LandingPage() {
         className="section"
       >
         <div className="container">
-          <div className="nbWrap">
+          <motion.div
+            variants={scaleUpVariant}
+            initial="hidden"
+            whileInView="visible"
+            viewport={{ once: true, amount: 0.2 }}
+            className="nbWrap"
+          >
             <div className="nbLeft">
-              <svg className="nbMega" viewBox="0 0 24 24" fill="#fff" aria-hidden="true">
+              <motion.svg
+                animate={{ rotate: [0, -8, 8, -4, 0] }}
+                transition={{ duration: 2.5, repeat: Infinity, repeatDelay: 4, ease: "easeInOut" }}
+                className="nbMega"
+                viewBox="0 0 24 24"
+                fill="#fff"
+                aria-hidden="true"
+              >
                 <path d="M3 10v4a1 1 0 001 1h2l4 4h2v-4l8 3V6l-8 3H4a1 1 0 00-1 1z" />
-              </svg>
+              </motion.svg>
               <h2>{noticeBoard.title || "Our Notice Board"}</h2>
               <p>{noticeBoard.subtitle || "Will get all kind of latest news and update."}</p>
-              <div>
+              <motion.div
+                whileHover={{ scale: 1.04 }}
+                whileTap={{ scale: 0.96 }}
+                style={{ display: "inline-block" }}
+              >
                 <Link className="btn" to="/notices" style={{ background: "#fff", color: "#1f6b3a", border: "none" }}>
                   View All Notices
                 </Link>
-              </div>
+              </motion.div>
             </div>
 
             <div className="nbListBox">
               {notices.length > 0 ? (
                 <>
-                  <div className="nbScroll" style={{ flex: 1 }}>
-                    {pagedNotices.map((notice, index) => {
-                      const d = splitDate(notice.date);
-                      return (
-                        <SmartLink
-                          key={`${notice.title}-${noticeCur}-${index}`}
-                          className="nbItem"
-                          to={notice.link || "/notices"}
-                        >
-                          <div className="nbDate">
-                            {d.day && <b>{d.day}</b>}
-                            <span>{d.mon}</span>
-                          </div>
-                          <div className="nbTitle">{notice.title}</div>
-                        </SmartLink>
-                      );
-                    })}
-                  </div>
+                  <AnimatePresence mode="wait">
+                    <motion.div
+                      key={`notices-page-${noticeCur}`}
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -10 }}
+                      transition={{ duration: 0.3, ease: EASE_ACADEMIC }}
+                      className="nbScroll"
+                      style={{ flex: 1 }}
+                    >
+                      {pagedNotices.map((notice, index) => {
+                        const d = splitDate(notice.date);
+                        return (
+                          <motion.div
+                            key={`${notice.title}-${noticeCur}-${index}`}
+                            whileHover={{ x: 5 }}
+                            transition={{ duration: 0.2 }}
+                          >
+                            <SmartLink
+                              className="nbItem"
+                              to={notice.link || "/notices"}
+                            >
+                              <div className="nbDate">
+                                {d.day && <b>{d.day}</b>}
+                                <span>{d.mon}</span>
+                              </div>
+                              <div className="nbTitle">{notice.title}</div>
+                            </SmartLink>
+                          </motion.div>
+                        );
+                      })}
+                    </motion.div>
+                  </AnimatePresence>
                   <Pager page={noticeCur} pages={noticePages} onChange={setNoticePage} />
                 </>
               ) : (
                 <div className="nbEmpty">No notices available.</div>
               )}
             </div>
-          </div>
+          </motion.div>
         </div>
       </section>
 
@@ -1458,22 +1675,45 @@ export default function LandingPage() {
       {branches.length > 0 && (
         <section id="branches" className="section">
           <div className="container">
-            <h2 className="sectionTitle" style={{ textAlign: "center" }}>
+            <motion.h2
+              variants={fadeUpVariant}
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true, amount: 0.25 }}
+              className="sectionTitle"
+              style={{ textAlign: "center" }}
+            >
               {page.branchesTitle || "Our Branch"}
-            </h2>
+            </motion.h2>
 
-            <div className="brGrid">
+            <motion.div
+              variants={staggerContainer}
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true, amount: 0.15 }}
+              className="brGrid"
+            >
               {branches.map((b, index) => (
-                <div className="brCard" key={`${b.name}-${index}`}>
+                <motion.div
+                  variants={staggerItem}
+                  whileHover={{ y: -6, transition: { duration: 0.25 } }}
+                  className="brCard"
+                  key={`${b.name}-${index}`}
+                  style={{ overflow: "hidden" }}
+                >
                   {b.image && (
-                    <img
-                      className="brImg"
-                      src={b.image}
-                      alt={b.name}
-                      onError={(e) => {
-                        e.currentTarget.style.display = "none";
-                      }}
-                    />
+                    <div style={{ overflow: "hidden" }}>
+                      <motion.img
+                        whileHover={{ scale: 1.04 }}
+                        transition={{ duration: 0.45, ease: EASE_ACADEMIC }}
+                        className="brImg"
+                        src={b.image}
+                        alt={b.name}
+                        onError={(e) => {
+                          e.currentTarget.style.display = "none";
+                        }}
+                      />
+                    </div>
                   )}
                   <div className="brBody">
                     <div className="brBadge">
@@ -1491,9 +1731,9 @@ export default function LandingPage() {
                       )}
                     </div>
                   </div>
-                </div>
+                </motion.div>
               ))}
-            </div>
+            </motion.div>
           </div>
         </section>
       )}
@@ -1504,65 +1744,87 @@ export default function LandingPage() {
 
       <section className="section">
         <div className="container">
-          <h2 className="sectionTitle">
-            Gallery
-          </h2>
+          <motion.div
+            variants={fadeUpVariant}
+            initial="hidden"
+            whileInView="visible"
+            viewport={{ once: true, amount: 0.25 }}
+          >
+            <h2 className="sectionTitle">
+              Gallery
+            </h2>
 
-          <p className="sectionSub">
-            Campus, events, and
-            activities.
-          </p>
+            <p className="sectionSub">
+              Campus, events, and
+              activities.
+            </p>
+          </motion.div>
 
           {gallery.length > 0 ? (
-            <div className="grid3">
-              {pagedGallery.map(
-                (image, index) => (
-                  <div
-                    className="card"
-                    key={`${image.url}-${index}`}
-                    style={{
-                      padding: 12,
-                    }}
-                  >
-                    <img
-                      src={image.url}
-                      alt={
-                        image.alt ||
-                        `${school.name || "School"} Gallery`
-                      }
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={`gallery-page-${galleryCur}`}
+                variants={staggerContainer}
+                initial="hidden"
+                animate="visible"
+                exit={{ opacity: 0, transition: { duration: 0.2 } }}
+                className="grid3"
+              >
+                {pagedGallery.map(
+                  (image, index) => (
+                    <motion.div
+                      variants={staggerItem}
+                      whileHover={{ y: -5, transition: { duration: 0.25 } }}
+                      className="card"
+                      key={`${image.url}-${index}`}
                       style={{
-                        width: "100%",
-                        height: 220,
-                        objectFit:
-                          "cover",
-                        borderRadius: 16,
-                        border:
-                          "1px solid var(--border)",
+                        padding: 12,
                       }}
-                      onError={(e) => {
-                        e.currentTarget.style.display =
-                          "none";
-                      }}
-                    />
-
-                    {(image.title || image.description) && (
-                      <div className="galCaption">
-                        {image.title && (
-                          <div className="galCapTitle">
-                            {image.title}
-                          </div>
-                        )}
-                        {image.description && (
-                          <div className="galCapText">
-                            {image.description}
-                          </div>
-                        )}
+                    >
+                      <div style={{ overflow: "hidden", borderRadius: 16 }}>
+                        <motion.img
+                          whileHover={{ scale: 1.05 }}
+                          transition={{ duration: 0.45, ease: EASE_ACADEMIC }}
+                          src={image.url}
+                          alt={
+                            image.alt ||
+                            `${school.name || "School"} Gallery`
+                          }
+                          style={{
+                            width: "100%",
+                            height: 220,
+                            objectFit:
+                              "cover",
+                            borderRadius: 16,
+                            border:
+                              "1px solid var(--border)",
+                          }}
+                          onError={(e) => {
+                            e.currentTarget.style.display =
+                              "none";
+                          }}
+                        />
                       </div>
-                    )}
-                  </div>
-                )
-              )}
-            </div>
+
+                      {(image.title || image.description) && (
+                        <div className="galCaption">
+                          {image.title && (
+                            <div className="galCapTitle">
+                              {image.title}
+                            </div>
+                          )}
+                          {image.description && (
+                            <div className="galCapText">
+                              {image.description}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </motion.div>
+                  )
+                )}
+              </motion.div>
+            </AnimatePresence>
           ) : (
             <div className="box">
               <p className="small">
@@ -1584,19 +1846,22 @@ export default function LandingPage() {
               flexWrap: "wrap",
             }}
           >
-            <button
+            <motion.button
+              whileHover={{ scale: 1.03, y: -2 }}
+              whileTap={{ scale: 0.97 }}
               className="btn btnPrimary"
               onClick={() =>
                 scrollTo("contact")
               }
             >
               Contact for Admission
-            </button>
+            </motion.button>
           </div>
         </div>
       </section>
 
-      {/* =========================
+
+           {/* =========================
           BLOG
       ========================== */}
 
@@ -1606,40 +1871,58 @@ export default function LandingPage() {
           className="section"
         >
           <div className="container">
-            <h2 className="sectionTitle">
-              Blog
-            </h2>
+            <motion.div
+              variants={fadeUpVariant}
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true, amount: 0.25 }}
+            >
+              <h2 className="sectionTitle">
+                Blog
+              </h2>
 
-            <p className="sectionSub">
-              News, tips, and updates.
-            </p>
+              <p className="sectionSub">
+                News, tips, and updates.
+              </p>
+            </motion.div>
 
-            <div className="grid3">
+            <motion.div
+              variants={staggerContainer}
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true, amount: 0.15 }}
+              className="grid3"
+            >
               {blogs.map(
                 (blog, index) => (
-                  <div
+                  <motion.div
+                    variants={staggerItem}
+                    whileHover={{ y: -5, transition: { duration: 0.25 } }}
                     className="box"
                     key={`${blog.title}-${index}`}
                   >
                     {blog.image && (
-                      <img
-                        src={blog.image}
-                        alt={blog.title}
-                        style={{
-                          width: "100%",
-                          height: 180,
-                          objectFit:
-                            "cover",
-                          borderRadius: 14,
-                          marginBottom: 12,
-                          border:
-                            "1px solid var(--border)",
-                        }}
-                        onError={(e) => {
-                          e.currentTarget.style.display =
-                            "none";
-                        }}
-                      />
+                      <div style={{ overflow: "hidden", borderRadius: 14, marginBottom: 12 }}>
+                        <motion.img
+                          whileHover={{ scale: 1.05 }}
+                          transition={{ duration: 0.45, ease: EASE_ACADEMIC }}
+                          src={blog.image}
+                          alt={blog.title}
+                          style={{
+                            width: "100%",
+                            height: 180,
+                            objectFit:
+                              "cover",
+                            borderRadius: 14,
+                            border:
+                              "1px solid var(--border)",
+                          }}
+                          onError={(e) => {
+                            e.currentTarget.style.display =
+                              "none";
+                          }}
+                        />
+                      </div>
                     )}
 
                     <h4>
@@ -1671,29 +1954,41 @@ export default function LandingPage() {
                         marginTop: 10,
                       }}
                     >
-                      <Link
-                        className="pill"
-                        to="/blog"
+                      <motion.div
+                        whileHover={{ scale: 1.05 }}
+                        whileTap={{ scale: 0.95 }}
+                        style={{ display: "inline-block" }}
                       >
-                        Read
-                      </Link>
+                        <Link
+                          className="pill"
+                          to="/blog"
+                        >
+                          Read
+                        </Link>
+                      </motion.div>
                     </div>
-                  </div>
+                  </motion.div>
                 )
               )}
-            </div>
+            </motion.div>
 
             <div
               style={{
                 marginTop: 28,
               }}
             >
-              <Link
-                className="btn"
-                to="/blog"
+              <motion.div
+                whileHover={{ scale: 1.03, y: -2 }}
+                whileTap={{ scale: 0.97 }}
+                style={{ display: "inline-block" }}
               >
-                View All Blog Posts
-              </Link>
+                <Link
+                  className="btn"
+                  to="/blog"
+                >
+                  View All Blog Posts
+                </Link>
+              </motion.div>
             </div>
           </div>
         </section>
@@ -1709,19 +2004,34 @@ export default function LandingPage() {
           className="section"
         >
           <div className="container">
-            <h2 className="sectionTitle">
-              FAQ
-            </h2>
+            <motion.div
+              variants={fadeUpVariant}
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true, amount: 0.25 }}
+            >
+              <h2 className="sectionTitle">
+                FAQ
+              </h2>
 
-            <p className="sectionSub">
-              Common questions,
-              answered clearly.
-            </p>
+              <p className="sectionSub">
+                Common questions,
+                answered clearly.
+              </p>
+            </motion.div>
 
-            <div className="grid3">
+            <motion.div
+              variants={staggerContainer}
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true, amount: 0.15 }}
+              className="grid3"
+            >
               {faqs.map(
                 (faq, index) => (
-                  <div
+                  <motion.div
+                    variants={staggerItem}
+                    whileHover={{ y: -4, transition: { duration: 0.25 } }}
                     className="box"
                     key={`${faq.question}-${index}`}
                   >
@@ -1732,10 +2042,10 @@ export default function LandingPage() {
                     <p>
                       {faq.answer}
                     </p>
-                  </div>
+                  </motion.div>
                 )
               )}
-            </div>
+            </motion.div>
           </div>
         </section>
       )}
@@ -1744,24 +2054,40 @@ export default function LandingPage() {
           CONTACT
       ========================== */}
 
-      <section
+           <section
         id="contact"
         className="section"
       >
         <div className="container">
-          <h2 className="sectionTitle">
-            Contact
-          </h2>
+          <motion.div
+            variants={fadeUpVariant}
+            initial="hidden"
+            whileInView="visible"
+            viewport={{ once: true, amount: 0.25 }}
+          >
+            <h2 className="sectionTitle">
+              Contact
+            </h2>
 
-          <p className="sectionSub">
-            Send us a message for
-            admission & support.
-          </p>
+            <p className="sectionSub">
+              Send us a message for
+              admission & support.
+            </p>
+          </motion.div>
 
-          <div className="contactGrid">
+          <motion.div
+            variants={staggerContainer}
+            initial="hidden"
+            whileInView="visible"
+            viewport={{ once: true, amount: 0.15 }}
+            className="contactGrid"
+          >
             {/* Contact form */}
 
-            <div className="box">
+            <motion.div
+              variants={staggerItem}
+              className="box"
+            >
               <form
                 onSubmit={onDemoSubmit}
                 style={{
@@ -1808,7 +2134,9 @@ export default function LandingPage() {
                   required
                 />
 
-                <button
+                <motion.button
+                  whileHover={{ scale: 1.02, y: -1 }}
+                  whileTap={{ scale: 0.98 }}
                   className="btn btnPrimary"
                   type="submit"
                   disabled={loading}
@@ -1816,7 +2144,7 @@ export default function LandingPage() {
                   {loading
                     ? "Sending..."
                     : "Send Message"}
-                </button>
+                </motion.button>
 
                 <div className="small">
                   We will try to
@@ -1824,11 +2152,14 @@ export default function LandingPage() {
                   24 hours.
                 </div>
               </form>
-            </div>
+            </motion.div>
 
             {/* School information */}
 
-            <div className="box">
+            <motion.div
+              variants={staggerItem}
+              className="box"
+            >
               <h4>
                 School Address
               </h4>
@@ -1939,7 +2270,9 @@ export default function LandingPage() {
                         "wrap",
                     }}
                   >
-                    <a
+                    <motion.a
+                      whileHover={{ scale: 1.03, y: -1 }}
+                      whileTap={{ scale: 0.97 }}
                       className="btn btnPrimary"
                       href={`https://wa.me/${school.whatsapp}?text=${encodeURIComponent(
                         `Hello! I saw your website (${school.whatsappDisplay || school.whatsapp}). I want to know about admission, fees, and scholarship details.`
@@ -1948,32 +2281,53 @@ export default function LandingPage() {
                       rel="noreferrer"
                     >
                       WhatsApp
-                    </a>
+                    </motion.a>
                   </div>
                 </>
               )}
-            </div>
-          </div>
+            </motion.div>
+          </motion.div>
         </div>
       </section>
+
 
       {/* =========================
           FOOTER
       ========================== */}
 
-      <footer
+            <footer
         className="gfFooter"
         style={footer.backgroundImage ? { backgroundImage: `url(${footer.backgroundImage})` } : undefined}
       >
-        <div className="container">
+        <motion.div
+          variants={fadeUpVariant}
+          initial="hidden"
+          whileInView="visible"
+          viewport={{ once: true, amount: 0.15 }}
+          className="container"
+        >
           {footerActions.length > 0 && (
-            <div className="gfActions">
+            <motion.div
+              variants={staggerContainer}
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true }}
+              className="gfActions"
+            >
               {footerActions.map((a, index) => (
-                <SmartLink key={`${a.label}-${index}`} to={a.url}>
-                  {a.label}
-                </SmartLink>
+                <motion.div
+                  key={`${a.label}-${index}`}
+                  variants={staggerItem}
+                  whileHover={{ y: -2, scale: 1.03 }}
+                  whileTap={{ scale: 0.97 }}
+                  style={{ display: "inline-block" }}
+                >
+                  <SmartLink to={a.url}>
+                    {a.label}
+                  </SmartLink>
+                </motion.div>
               ))}
-            </div>
+            </motion.div>
           )}
 
           <div className="gfCols">
@@ -1981,9 +2335,15 @@ export default function LandingPage() {
               <h5 className="gfAbout">{footer.aboutTitle || "About us"}</h5>
               <p>{footer.aboutText || about.description || school.name || ""}</p>
               {footer.aboutButtonText && (
-                <SmartLink className="gfBtn" to={footer.aboutButtonLink || "#contact"}>
-                  {footer.aboutButtonText}
-                </SmartLink>
+                <motion.div
+                  whileHover={{ scale: 1.03, y: -1 }}
+                  whileTap={{ scale: 0.97 }}
+                  style={{ display: "inline-block" }}
+                >
+                  <SmartLink className="gfBtn" to={footer.aboutButtonLink || "#contact"}>
+                    {footer.aboutButtonText}
+                  </SmartLink>
+                </motion.div>
               )}
             </div>
 
@@ -2027,8 +2387,8 @@ export default function LandingPage() {
               {footer.showVisitorCounter !== false && visitNums && (
                 <>
                   <h5>Visitor Counter</h5>
-                  <p>Today Total Visitors : <b>{visitNums.today}</b></p>
-                  <p>Grand Total : <b>{visitNums.total}</b></p>
+                  <p>Today Total Visitors : <b><CountUp value={visitNums.today} duration={1400} /></b></p>
+                  <p>Grand Total : <b><CountUp value={visitNums.total} duration={1800} /></b></p>
                 </>
               )}
             </div>
@@ -2036,10 +2396,26 @@ export default function LandingPage() {
 
           {(footer.facebook || footer.twitter || footer.linkedin || footer.youtube) && (
             <div className="gfSocial">
-              {footer.facebook && <a href={footer.facebook} target="_blank" rel="noreferrer">Facebook</a>}
-              {footer.twitter && <a href={footer.twitter} target="_blank" rel="noreferrer">Twitter</a>}
-              {footer.linkedin && <a href={footer.linkedin} target="_blank" rel="noreferrer">LinkedIn</a>}
-              {footer.youtube && <a href={footer.youtube} target="_blank" rel="noreferrer">YouTube</a>}
+              {footer.facebook && (
+                <motion.a whileHover={{ y: -2 }} href={footer.facebook} target="_blank" rel="noreferrer">
+                  Facebook
+                </motion.a>
+              )}
+              {footer.twitter && (
+                <motion.a whileHover={{ y: -2 }} href={footer.twitter} target="_blank" rel="noreferrer">
+                  Twitter
+                </motion.a>
+              )}
+              {footer.linkedin && (
+                <motion.a whileHover={{ y: -2 }} href={footer.linkedin} target="_blank" rel="noreferrer">
+                  LinkedIn
+                </motion.a>
+              )}
+              {footer.youtube && (
+                <motion.a whileHover={{ y: -2 }} href={footer.youtube} target="_blank" rel="noreferrer">
+                  YouTube
+                </motion.a>
+              )}
             </div>
           )}
 
@@ -2049,15 +2425,21 @@ export default function LandingPage() {
             </div>
             {(footer.poweredBy || page.footerText) && <div>{footer.poweredBy || page.footerText}</div>}
           </div>
-        </div>
+        </motion.div>
       </footer>
+
 
       {/* =========================
           FLOATING WHATSAPP
       ========================== */}
 
-      {school.whatsapp && (
-        <button
+          {school.whatsapp && (
+        <motion.button
+          initial={{ scale: 0, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={{ delay: 0.8, type: "spring", stiffness: 260, damping: 20 }}
+          whileHover={{ scale: 1.1, y: -3 }}
+          whileTap={{ scale: 0.92 }}
           className="fab"
           title="WhatsApp"
           onClick={() => {
@@ -2076,7 +2458,7 @@ export default function LandingPage() {
           }}
         >
           WA
-        </button>
+        </motion.button>
       )}
     </div>
   );

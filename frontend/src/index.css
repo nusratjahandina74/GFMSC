@@ -1,0 +1,315 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 222.2 84% 4.9%;
+    --card: 0 0% 100%;
+    --card-foreground: 222.2 84% 4.9%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222.2 84% 4.9%;
+    --primary: 221.2 83.2% 53.3%;
+    --primary-foreground: 210 40% 98%;
+    --secondary: 210 40% 96.1%;
+    --secondary-foreground: 222.2 47.4% 11.2%;
+    --muted: 210 40% 96.1%;
+    --muted-foreground: 215.4 16.3% 46.9%;
+    --accent: 210 40% 96.1%;
+    --accent-foreground: 222.2 47.4% 11.2%;
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 210 40% 98%;
+    --border: 214.3 31.8% 91.4%;
+    --input: 214.3 31.8% 91.4%;
+    --ring: 221.2 83.2% 53.3%;
+    --radius: 0.5rem;
+  }
+
+  .dark {
+    --background: 222.2 84% 4.9%;
+    --foreground: 210 40% 98%;
+    --card: 222.2 84% 4.9%;
+    --card-foreground: 210 40% 98%;
+    --popover: 222.2 84% 4.9%;
+    --popover-foreground: 210 40% 98%;
+    --primary: 217.2 91.2% 59.8%;
+    --primary-foreground: 222.2 47.4% 11.2%;
+    --secondary: 217.2 32.6% 17.5%;
+    --secondary-foreground: 210 40% 98%;
+    --muted: 217.2 32.6% 17.5%;
+    --muted-foreground: 215 20.2% 65.1%;
+    --accent: 217.2 32.6% 17.5%;
+    --accent-foreground: 210 40% 98%;
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 210 40% 98%;
+    --border: 217.2 32.6% 17.5%;
+    --input: 217.2 32.6% 17.5%;
+    --ring: 224.3 76.3% 48%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}
+
+/* smooth theme */
+html {
+  @apply transition-colors duration-300;
+}
+
+/* Date picker styles */
+input[type="date"]::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  filter: invert(0.5);
+  opacity: 1;
+}
+
+.dark input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(1);
+  opacity: 1;
+}
+
+/* Dark mode text-color safety net */
+.dark .text-gray-900,
+.dark .text-gray-800,
+.dark .text-gray-700,
+.dark .text-slate-900,
+.dark .text-slate-800,
+.dark .text-slate-700,
+.dark .text-zinc-900,
+.dark .text-zinc-800,
+.dark .text-neutral-900,
+.dark .text-neutral-800,
+.dark .text-black {
+  color: hsl(var(--foreground));
+}
+
+/* Dark mode button text-color */
+.dark button[class*="bg-"][class*="text-white"] {
+  color: #111827 !important;
+  }
+.dark button[class*="bg-"][class*="text-white"] svg {
+  color: #111827 !important;
+}
+
+/* =====================================================================
+ * 🖨️ PERFECT PRINT STYLES (LANDSCAPE & DAY-WISE BREAK)
+ * ===================================================================== */
+@media print {
+  /* পেজ সাইজ ল্যান্ডস্কেপ এবং মার্জিন সেটআপ */
+  @page {
+    size: landscape;
+    margin: 15mm 10mm 15mm 10mm;
+  }
+
+  /* স্ক্রিনের অন্যান্য কম্পোনেন্ট প্রিন্ট প্রিভিউ থেকে হাইড করার জন্য */
+  .no-print, 
+  header, 
+  nav, 
+  aside,
+  form,
+  .print\:hidden {
+    display: none !important;
+  }
+
+  /* প্রতিটা দিনের রুটিনের পর সঠিকভাবে পেজ ব্রেক করার জন্য */
+  .print-page-break {
+    page-break-after: always !important;
+    break-after: page !important;
+    display: block !important;
+    width: 100% !important;
+    clear: both !important;
+  }
+
+  /* প্রিন্ট কপিকে পেজের ব্যাকগ্রাউন্ড কালার সাদা এবং টেক্সট কালো করার জন্য */
+  body {
+    background-color: #ffffff !important;
+    color: #000000 !important;
+  }
+}
+
+/* =====================================================================
+ * 🧾 REPORT CARD PRINT STYLES (A4 PORTRAIT, ONE PAGE)
+ * ---------------------------------------------------------------------
+ * The global block above forces landscape for the routine table. A report
+ * card is a portrait document, so it uses a *named page* (`reportcard`)
+ * which only applies to the `.rc-sheet` element. This keeps the routine's
+ * landscape default intact while printing report cards as A4 portrait.
+ *
+ * Only active while the ReportCard page is mounted (`body.rc-print-mode`),
+ * so no other page is affected. Every interactive control on that page is
+ * tagged `.rc-no-print` and disappears from the printout.
+ * ===================================================================== */
+@page reportcard {
+  size: A4 portrait;
+  margin: 10mm;
+}
+
+.rc-sheet {
+  page: reportcard;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+/* Bulk ("Print / Download All") stacks one sheet per student; each sheet is
+ * forced onto its own A4 page so a whole class+section prints/PDFs cleanly. */
+.rc-bulk-page {
+  break-after: page;
+  page-break-after: always;
+}
+.rc-bulk-page:last-child {
+  break-after: auto;
+  page-break-after: auto;
+}
+
+/* Rendered only when printing — used for the hidden bulk stack so a class of
+ * 40 report cards never bloats the on-screen view. */
+.rc-print-only {
+  display: none;
+}
+
+@media print {
+  /* The sheet itself: drop the screen chrome so it fills the printable area. */
+  .rc-sheet {
+    width: 190mm !important;
+    min-height: auto !important;
+    margin: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+
+  /* While on the report card page, hide every control and take the sheet
+     out of the padded/flex layout so it starts at the very top of page 1. */
+  body.rc-print-mode .rc-no-print {
+    display: none !important;
+  }
+  body.rc-print-mode .rc-page,
+  body.rc-print-mode main {
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  body.rc-print-mode .rc-print-root {
+    margin: 0 !important;
+    width: 100% !important;
+  }
+
+  /* Reveal the bulk print stack and hide the on-screen single card while a
+     bulk print/PDF run is in progress. */
+  body.rc-print-mode .rc-print-only {
+    display: block !important;
+  }
+  body.rc-print-mode .rc-suppress-print {
+    display: none !important;
+  }
+  body.rc-print-mode .rc-bulk-page {
+    break-after: page !important;
+    page-break-after: always !important;
+  }
+  body.rc-print-mode .rc-bulk-page:last-child {
+    break-after: auto !important;
+    page-break-after: auto !important;
+  }
+  body.rc-print-mode {
+    background: #ffffff !important;
+  }
+}
+
+/* =====================================================================
+ * 🧾 FEE MONEY-RECEIPT (A5 / POS) + YEARLY LEDGER PRINT STYLES
+ * ---------------------------------------------------------------------
+ * The global block above forces landscape for the routine table; a receipt
+ * is a small portrait document, so it uses a NAMED page (`fee-receipt`).
+ * The ledger uses `fee-ledger` (A4 portrait, one page).
+ *
+ * Only active while a fees overlay is open (`body.fee-print-mode`), so no
+ * other page is affected. Controls are tagged `.fee-no-print`; the modal
+ * shell `.fee-overlay` becomes static so only the sheet prints.
+ * ===================================================================== */
+@page fee-receipt {
+  size: A5 portrait;
+  margin: 8mm;
+}
+@page fee-ledger {
+  size: A4 portrait;
+  margin: 10mm;
+}
+@page fee-pos {
+  size: 80mm 210mm;
+  margin: 3mm;
+}
+
+.fee-receipt-sheet {
+  page: fee-receipt;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.fee-pos-sheet {
+  page: fee-pos;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.fee-ledger-sheet {
+  page: fee-ledger;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+@media print {
+  /* While a fees overlay is open it is portaled to <body>, so hiding the whole
+   * app shell (#root — sidebar, header, tables, everything) guarantees ONLY the
+   * receipt / ledger sheet reaches the paper. */
+  body.fee-print-mode #root {
+    display: none !important;
+  }
+  body.fee-print-mode .fee-no-print {
+    display: none !important;
+  }
+  /* Take the fixed modal out of the viewport so the sheet starts at page 1. */
+  body.fee-print-mode .fee-overlay {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+  }
+  body.fee-print-mode .fee-modal-card {
+    width: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
+    margin: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+  }
+  body.fee-print-mode .fee-doc-body {
+    padding: 0 !important;
+    margin: 0 !important;
+    background: #ffffff !important;
+    overflow: visible !important;
+  }
+  body.fee-print-mode .fee-receipt-sheet,
+  body.fee-print-mode .fee-pos-sheet,
+  body.fee-print-mode .fee-ledger-sheet {
+    width: 100% !important;
+    margin: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+  body.fee-print-mode {
+    background: #ffffff !important;
+  }
+  /* Keep the printed receipt/ledger text crisp and dark. */
+  body.fee-print-mode .fee-receipt-sheet,
+  body.fee-print-mode .fee-pos-sheet,
+  body.fee-print-mode .fee-ledger-sheet {
+    color: #000000 !important;
+  }
+}
